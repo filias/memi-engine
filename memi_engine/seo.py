@@ -218,3 +218,49 @@ def category_meta(config, key: str, count: int = 0) -> dict[str, str]:
             )
         ),
     }
+
+
+# --- Structured data (JSON-LD) ---
+#
+# What the page is, in the vocabulary search engines read: the home page is a
+# WebSite, a category page a Quiz inside it, with a breadcrumb back home.
+
+
+def home_jsonld(config, url: str) -> dict:
+    return {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": config.title,
+        "url": url,
+        "description": site_description(config),
+        "inLanguage": config.html_lang,
+    }
+
+
+def category_jsonld(
+    config, key: str, meta: dict, url: str, home_url: str, image: str | None
+) -> dict:
+    label = category_label(key, config.category_labels)
+    quiz = {
+        "@type": "Quiz",
+        "name": meta["title"],
+        "description": meta["description"],
+        "about": label,
+        "url": url,
+        "inLanguage": config.html_lang,
+        "isAccessibleForFree": True,
+        "educationalUse": "practice",
+        "learningResourceType": "quiz",
+        "isPartOf": {"@type": "WebSite", "name": config.title, "url": home_url},
+    }
+    if image:
+        quiz["image"] = image
+    breadcrumb = {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": config.title,
+             "item": home_url},
+            {"@type": "ListItem", "position": 2, "name": label, "item": url},
+        ],
+    }
+    return {"@context": "https://schema.org", "@graph": [quiz, breadcrumb]}

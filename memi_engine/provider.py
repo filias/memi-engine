@@ -37,6 +37,10 @@ class CategoryProvider:
             card's answer and tag, e.g. ``{"en": {"Golfinho-roaz": "Bottlenose
             dolphin", "rei": "king"}}``. Text with no entry shows as it is —
             right for most people's names.
+        preview_items: Items to draw this category's link preview from (the
+            picture a shared link shows), first, in this order. The rest of
+            the grid is filled from ``items``. Empty (the default) lets the
+            engine choose, the same way every time.
     """
 
     key: str = ""
@@ -51,6 +55,7 @@ class CategoryProvider:
     map_zoom: int | None = None
     map_bounds: tuple[tuple[float, float], tuple[float, float]] | None = None
     translations: dict[str, dict[str, str]] = {}
+    preview_items: list[str] = []
 
     def __init__(self) -> None:
         # Copy the declarative class-level containers onto the instance so the

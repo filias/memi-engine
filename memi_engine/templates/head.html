@@ -19,12 +19,25 @@
     <meta property="og:url" content="{{ page.canonical }}">
     {%- if page.og_image %}
     <meta property="og:image" content="{{ page.og_image }}">
+    {%- if page.og_drawn %}
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    {%- endif %}
     <meta name="twitter:card" content="summary_large_image">
     {%- else %}
     {# No image: the card still renders, just small. #}
     <meta name="twitter:card" content="summary">
     {%- endif %}
     <link rel="icon" type="image/svg+xml" href="{{ url_for('favicon') }}?v={{ version }}">
+    {#- Added to a home screen, the game opens like an app, with its icon. #}
+    <link rel="apple-touch-icon" href="{{ url_for('icon', size=180) }}?v={{ version }}">
+    <link rel="manifest" href="{{ url_for('manifest') }}">
+    {%- if page.jsonld %}
+    {#- What the page is, for search engines: see seo.home_jsonld and
+        seo.category_jsonld. tojson escapes <, > and &, so no text in it can
+        close the script element. #}
+    <script type="application/ld+json">{{ page.jsonld | tojson }}</script>
+    {%- endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version }}">
     <script>
     var t = localStorage.getItem('memi-theme') || '{{ config.default_theme }}';

@@ -17,7 +17,13 @@
         <a href="{{ prefix }}/about" class="about-link">{{ config.label_about }}</a>
         {% include "languages.html" %}
     </div>
+    {#- A category's page is about that category, so its name is the page's
+        one <h1> (in the note below the game); the game's name keeps the look. #}
+    {%- if category %}
+    <p class="site-title">{{ config.title }}</p>
+    {%- else %}
     <h1>{{ config.title }}</h1>
+    {%- endif %}
     <p class="subtitle">{{ config.subtitle }}</p>
 
     <div class="categories" id="main-categories">
@@ -75,6 +81,7 @@
     <div style="display:flex; align-items:center; justify-content:center; gap:0.75rem; margin-top:1rem;">
         <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
         <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
+        <button id="share-btn" class="bottom-btn" type="button" onclick="shareCategory()" hidden>{{ config.label_share }}</button>
         <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
     </div>
     <div id="clue-area" style="display:none; text-align:center;">
@@ -88,7 +95,7 @@
        people search for. The list is closed: those names are the answers. #}
     {%- if category %}
     <section class="category-note">
-        <h2>{{ category.label }}</h2>
+        <h1>{{ category.label }}</h1>
         {%- if category.intro %}
         <p class="category-intro">{{ category.intro }}</p>
         {%- endif %}
@@ -120,6 +127,8 @@
         clickToReveal: {{ config.label_click_to_reveal | tojson }},
         clickForNew: {{ config.label_click_for_new | tojson }},
         all: {{ config.label_all | tojson }},
+        share: {{ config.label_share | tojson }},
+        linkCopied: {{ config.label_link_copied | tojson }},
     };
     var FILTER_CONFIG = {{ filters | tojson }};
     // Deep-link target: a category key when the page was opened via /<slug> or

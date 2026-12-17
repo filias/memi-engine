@@ -88,7 +88,7 @@ def test_hreflang_alternates_and_canonical(client):
 
 def test_category_page_heading_and_contents_translated(client):
     html = client.get("/en/animais").get_data(as_text=True)
-    assert "<h2>animals</h2>" in html
+    assert "<h1>animals</h1>" in html
     assert "Bottlenose dolphin" in html
     # Untranslated items show as they are.
     assert "Lince-ibérico" in html

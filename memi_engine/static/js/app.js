@@ -182,6 +182,25 @@ function syncUrl() {
     if (window.location.pathname !== path || window.location.search) {
         window.history.replaceState(null, '', path);
     }
+    const shareBtn = document.getElementById('share-btn');
+    if (shareBtn) shareBtn.hidden = !slug;
+}
+
+// Share the category being played: the phone's share sheet where there is
+// one, else copy the link. Its preview (og:image) is the category's own
+// pictures. The category, not a score: memi keeps none, on purpose.
+function shareCategory() {
+    const btn = document.getElementById('share-btn');
+    const url = window.location.origin + window.location.pathname;
+    if (navigator.share) {
+        navigator.share({ url: url }).catch(() => {});
+        return;
+    }
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(url).then(() => {
+        btn.textContent = LABELS.linkCopied;
+        setTimeout(() => { btn.textContent = LABELS.share; }, 2000);
+    }, () => {});
 }
 
 function updateFilters() {

@@ -72,6 +72,8 @@ class MemiConfig:
     label_open_map: str = "open map"
     label_listen: str = "listen"
     label_all: str = "all"  # submenu chip that plays every category in the group
+    label_share: str = "share"  # shares the category being played
+    label_link_copied: str = "link copied"  # where the browser can't share
     done_html: str = ""  # Custom HTML shown when all items are done
 
     # Favicon: background of the rounded square (default dark goldenrod)
@@ -106,6 +108,12 @@ class MemiConfig:
     # Absolute URL of the link-preview image (og:image). None omits the tag;
     # the card still renders from the title and description.
     og_image: str | None = None
+
+    # Draw each page's link preview from the game's own pictures: a category's
+    # is a grid of six of its cards, the home page's one card from each of six
+    # categories (see memi_engine/og.py). og_image, when set, stays the home
+    # page's picture and is the fallback for a category with none to draw.
+    og_previews: bool = True
 
     # Title patterns. Placeholders: {title}, {subtitle} and, for a category
     # page, {category} — the category's label as the menu shows it.

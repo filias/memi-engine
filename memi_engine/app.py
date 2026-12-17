@@ -26,7 +26,7 @@ from flask import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from memi_engine import images, registry, seo
+from memi_engine import images, og, registry, seo
 from memi_engine.config import MemiConfig
 from memi_engine.menu import build_menu
 
@@ -149,20 +149,39 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         pinned = config.site_url or os.environ.get("MEMI_SITE_URL")
         return (pinned or request.url_root).rstrip("/")
 
-    def _page(meta: dict, path: str, lang: str = "") -> dict:
+    def _preview_url(path: str) -> str | None:
+        """Where a drawn link preview (see og.py) is served, unless turned off."""
+        return _site_url() + quote(path) if config.og_previews else None
+
+    def _page(meta: dict, path: str, lang: str = "", key: str | None = None) -> dict:
         """Head metadata for one page: what it is, and where it really lives.
 
         ``path`` is the page's path in the game's own language; ``lang`` picks
         which language's URL is canonical. With other languages, ``alternates``
-        lists every version for hreflang.
+        lists every version for hreflang. ``key`` marks a category's page.
         """
         lang = lang or base_lang
+        cfg = configs[lang]
         full = (_prefix(lang) + path) if path != "/" else (_prefix(lang) + "/")
+        canonical = _site_url() + quote(full)
+        home = _site_url() + quote(_prefix(lang) + "/")
+        if key:
+            # A category shares as its own pictures; the instance's image is
+            # the fallback. The home page is the other way round.
+            og_image = _preview_url(f"/og{path}.jpg") or config.og_image
+            jsonld = seo.category_jsonld(cfg, key, meta, canonical, home, og_image)
+        else:
+            og_image = config.og_image or _preview_url("/og.jpg")
+            jsonld = seo.home_jsonld(cfg, home) if path == "/" else None
         return {
             "title": meta["title"],
             "description": meta["description"],
-            "canonical": _site_url() + quote(full),
-            "og_image": config.og_image,
+            "canonical": canonical,
+            "og_image": og_image,
+            # Drawn here, so its size is known: lets a chat app lay out the
+            # card before the image has loaded.
+            "og_drawn": bool(og_image) and og_image != config.og_image,
+            "jsonld": jsonld,
             "alternates": [
                 {"lang": code, "href": _site_url() + quote(link["href"])}
                 for code, link in zip(configs, _switch(lang, path))
@@ -256,7 +275,9 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             slug = seo.canonical_slugs(registry.get_all()).get(initial)
             if slug:
                 path = f"/{slug}"
-                page = _page(_category_page_meta(initial, lang), path, lang)
+                page = _page(
+                    _category_page_meta(initial, lang), path, lang, initial
+                )
         category = _category_content(initial, lang) if page else None
         return _render_index(initial, page, category, lang, path)
 
@@ -275,7 +296,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             return elsewhere
         return _render_index(
             key,
-            _page(_category_page_meta(key, lang), f"/{canonical}", lang),
+            _page(_category_page_meta(key, lang), f"/{canonical}", lang, key),
             _category_content(key, lang),
             lang,
             f"/{canonical}",
@@ -364,6 +385,76 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             f"{urls}</urlset>"
         )
         return Response(body, mimetype="application/xml")
+
+    # --- Link previews, icons and the app manifest ---
+
+    @app.route("/og/<slug>.jpg")
+    def og_category(slug):
+        """A category's link preview: a grid of its own pictures (og.py)."""
+        key = seo.category_slugs(registry.get_all()).get(slug)
+        if key is None or not config.og_previews:
+            abort(404)
+        provider = registry.get(key)
+        items = _category_items(key)
+        items = og.pick(key, items, first=provider.preview_items)
+        candidates = [(provider.get_image, item) for item in items]
+        return _preview_response(f"cat:{key}", candidates)
+
+    @app.route("/og.jpg")
+    def og_home():
+        """The home page's preview: a picture from each of six categories."""
+        if not config.og_previews:
+            abort(404)
+        candidates = []
+        for key in og.pick("home", sorted(registry.get_all()), og.CANDIDATES):
+            items = _category_items(key)
+            if items:
+                first = registry.get(key).preview_items
+                item = og.pick(key, items, 1, first)[0]
+                candidates.append((registry.get(key).get_image, item))
+        return _preview_response("home", candidates)
+
+    def _preview_response(cache_key, candidates):
+        data = og.preview(cache_key, candidates, config.favicon_color, _site_url())
+        if data is None:
+            if config.og_image:
+                return redirect(config.og_image)
+            abort(404)
+        resp = Response(data, mimetype="image/jpeg")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.route("/icon-<int:size>.png")
+    def icon(size):
+        """The favicon as a PNG, for home screens (manifest, apple-touch-icon)."""
+        if size not in og.ICON_SIZES:
+            abort(404)
+        resp = Response(og.icon_png(size, config.favicon_color), mimetype="image/png")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.route("/manifest.webmanifest")
+    def manifest():
+        """Lets a player add the game to their home screen as an app."""
+        body = {
+            "name": config.title,
+            "short_name": config.title,
+            "description": seo.site_description(config),
+            "lang": config.html_lang,
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": config.favicon_color,
+            "theme_color": config.favicon_color,
+            "icons": [
+                {"src": f"/icon-{size}.png", "sizes": f"{size}x{size}",
+                 "type": "image/png"}
+                for size in og.ICON_SIZES if size != 180
+            ] + [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}],
+        }
+        resp = jsonify(body)
+        resp.mimetype = "application/manifest+json"
+        return resp
 
     @app.route("/api/random")
     def random_item():

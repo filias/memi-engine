@@ -166,6 +166,14 @@ def test_og_tags_track_the_page(client):
     html = head_of(client, "/food")
     assert '<meta property="og:title" content="food — memi portugal">' in html
     assert '<meta property="og:url" content="http://localhost/food">' in html
+    # Its own drawn preview (og.py), so the large card.
+    assert '<meta property="og:image" content="http://localhost/og/food.jpg">' in html
+    assert '<meta name="twitter:card" content="summary_large_image">' in html
+
+
+def test_no_image_without_previews_or_og_image():
+    html = head_of(make_client(og_previews=False), "/food")
+    assert 'property="og:image"' not in html
     assert '<meta name="twitter:card" content="summary">' in html
 
 
@@ -307,7 +315,7 @@ def test_page_knows_every_category_slug(client):
 
 def test_category_page_names_the_category_in_the_markup(client):
     html = head_of(client, "/monuments")
-    assert "<h2>monuments</h2>" in html
+    assert "<h1>monuments</h1>" in html
 
 
 def test_category_page_lists_its_items(client):
@@ -339,7 +347,7 @@ def test_home_page_has_no_category_section(client):
 
 
 def test_query_string_form_gets_the_section_too(client):
-    assert "<h2>monuments</h2>" in head_of(client, "/?cat=culture:monuments")
+    assert "<h1>monuments</h1>" in head_of(client, "/?cat=culture:monuments")
 
 
 def test_intro_is_off_by_default(client):

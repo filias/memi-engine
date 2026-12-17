@@ -107,6 +107,7 @@ class decorator on the definition.
 | `submenu_default` | `False` | Opening its submenu starts this category (and lists it first).   |
 | `map_zoom`       | `None`  | Zoom of the details panel's map (enriched layout); `None` = no map. |
 | `map_bounds`     | `None`  | `((lat_min, lat_max), (lon_min, lon_max))` — no map outside it.    |
+| `preview_items`  | `[]`    | Items to draw the category's link preview from, first (see below). |
 
 **Methods**
 
@@ -198,11 +199,12 @@ Passed to `create_app`. Common fields:
 | `favicon_color`   | `"#b8860b"`          | Favicon background colour.               |
 | `wikipedia_lang`  | `"en"`               | Wikipedia edition for default images / *know more* links. |
 | `related_sites`   | `[]`                 | Sibling games to link from the about page. |
-| `label_*`         | English strings      | UI labels (for localization).            |
+| `label_*`         | English strings      | UI labels (for localization), incl. `label_share` / `label_link_copied`. |
 | `html_lang`       | `"en"`               | `<html lang>` — set it for a non-English game; also the details panel's language. |
 | `site_url`        | `None`               | Canonical origin; taken from the request if unset. |
 | `description`     | `""`                 | Home page meta description; falls back to `about_html`. |
-| `og_image`        | `None`               | Link-preview image (absolute URL).       |
+| `og_image`        | `None`               | Home page link-preview image (absolute URL); fallback for categories. |
+| `og_previews`     | `True`               | Draw link previews from the game's own pictures (see below). |
 | `category_intro`  | `""`                 | Visible line on a category page; pattern with `{category}`/`{count}`. |
 | `label_contents`  | `"what's in…"`       | Summary of a category page's collapsed item list. |
 | `contents_max`    | `200`                | Most item names that list will show.     |
@@ -288,7 +290,8 @@ The title and description patterns are `home_title`, `category_title` and
 localized game stays in its own language without touching them.
 
 A category page also renders content a crawler can read, since the game above
-it is pure JavaScript state: a heading with the category's label, the optional
+it is pure JavaScript state: the page's `<h1>`, which is the category's label
+(the game's name above keeps its look, but isn't the heading there), the optional
 `category_intro` line, and the category's item names in a `<details>` that is
 **closed by default** — the names are the answers the game asks players to
 recall, so they belong in the markup without being shown to a player who didn't
@@ -307,6 +310,34 @@ Two more things fall out of this:
   registry, so a new provider appears without an edit. A category whose last
   segment is unique answers at both `/food` and `/culture-food`; only the short
   one is listed, and the long one canonicalises to it.
+
+Pages also say what they are in **structured data** (JSON-LD): the home page is
+a `WebSite`, a category page a `Quiz` within it, with a `BreadcrumbList` back to
+the home page.
+
+### Link previews, sharing and home screens
+
+A link shared in a chat app is judged by its picture, so the engine draws one
+per page from the game's own cards (`memi_engine/og.py`, with Pillow):
+
+- **`/og/<slug>.jpg`**: a 1200×630 grid of six of the category's pictures, with
+  the game's badge in `favicon_color`. Which six is a shuffle seeded by the
+  category key, so the preview is the same every time. To choose instead, list
+  items in the provider's **`preview_items`**; they go first, in order.
+- **`/og.jpg`**: one picture from each of six categories, for the home page,
+  unless the instance sets its own `og_image`.
+
+Pictures come from each provider's `get_image`; SVGs (flags as files, maps)
+are skipped. A preview is drawn on its first request and kept in memory. One
+with no pictures to draw redirects to `og_image`, or is a 404. Set
+`og_previews=False` to turn all of this off.
+
+While one category is being played, a **share** button sends its link through
+the phone's share sheet, or copies it where there is none. It shares the
+category, not a score: memi keeps none.
+
+**`/manifest.webmanifest`** and the PNG icons **`/icon-{180,192,512}.png`**
+(the favicon, drawn) let a player add the game to their home screen as an app.
 
 Canonical and `og:` URLs need the site's real origin. Behind a reverse proxy
 that sends `X-Forwarded-Proto` and `X-Forwarded-Host` (Caddy does by default)

@@ -6,6 +6,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
+### Added
+- **Link previews drawn from the game's own pictures.** A category page's
+  `og:image` is `/og/<slug>.jpg`, a 1200×630 grid of six of its cards with the
+  game's badge; the home page's is `/og.jpg`, a card from each of six
+  categories, unless `og_image` is set. The choice is stable per category;
+  `CategoryProvider.preview_items` picks it instead. Drawn on first request
+  and kept in memory. `MemiConfig.og_previews=False` turns it off.
+- **A share button** while one category is being played: the phone's share
+  sheet, or copy the link (`label_share`, `label_link_copied`).
+- **Structured data**: `WebSite` on the home page; `Quiz` and a
+  `BreadcrumbList` on each category page.
+- **Add to home screen**: `/manifest.webmanifest`, PNG icons at
+  `/icon-{180,192,512}.png` and an `apple-touch-icon`.
+
+### Changed
+- On a category page the category's label is the page's `<h1>`; the game's
+  name above it keeps its look as `<p class="site-title">`.
+- Pillow is now a dependency.
+
 ## [0.11.1] - 2026-10-20
 
 ### Fixed
