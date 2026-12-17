@@ -333,7 +333,7 @@ players report a bad card).
 ## Live examples
 
 Real games built on this engine, all linked from
-[memi.games](https://memi.games): [memi](https://world.memi.games) ·
+[memi.games](https://memi.games): [memi world](https://world.memi.games) ·
 [memi portugal](https://pt.memi.games) · [memi lisboa](https://lx.memi.games) ·
 [memi slovensko](https://sk.memi.games) · [memi US](https://us.memi.games).
 
