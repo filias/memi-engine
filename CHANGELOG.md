@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-19
+
+### Changed
+- The links to every category at the foot of each page are hidden from view.
+  They stay in the page for search engines (and screen readers), since the
+  menu's buttons are the only other way to reach a category page.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added

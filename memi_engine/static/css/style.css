@@ -913,24 +913,19 @@ h1 a {
 }
 
 /* Every category page, as links. The menu above is buttons driven by
-   JavaScript, so this is what a crawler follows — and what a visitor uses
-   when they know the name of what they want. */
+   JavaScript, so this is what a crawler follows. Hidden from view: as a
+   visible row it read as clutter at the foot of every page. */
 .category-index {
-    max-width: 52rem;
-    margin: 3rem auto 0;
-    padding: 0 1rem;
-    text-align: center;
-    font-size: 0.7rem;
-    line-height: 2;
-    color: var(--muted);
-}
-
-.category-index a {
-    color: var(--muted);
-    text-decoration: none;
-    margin: 0 0.4rem;
-}
-
-.category-index a:hover {
-    text-decoration: underline;
+    /* Links for crawlers, not for people: the menu above already offers every
+       category. Off screen, but kept in the page (and for screen readers),
+       since nothing else links to the category pages. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }

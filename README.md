@@ -298,7 +298,8 @@ recall, so they belong in the markup without being shown to a player who didn't
 ask for them. `label_contents` is that block's summary (localize it like any
 other label); `contents_max` caps a long list at 200 names.
 
-Every page also carries a `<nav>` of real links to each category page. The menu
+Every page also carries a `<nav>` of real links to each category page, hidden
+from view (the menu already offers them) but in the markup. The menu
 itself is buttons wired to JavaScript, so without it nothing on the site links
 to a landing page at all.
 
