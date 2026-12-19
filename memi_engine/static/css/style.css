@@ -872,53 +872,14 @@ h1 a {
 }
 
 /* --- Category landing pages ---
-   The server-rendered half of /<slug>: what this category is, and a closed
-   list of what is in it. Quiet by design — the game is the page, this is the
-   part that explains it to a crawler and to anyone who scrolls. */
+   The server-rendered half of /<slug>: what the category is and what is in it
+   (.category-note), and links to every category page (.category-index). The
+   game is all JavaScript, so this is the only part a crawler can read; nothing
+   else links to the category pages. It is for crawlers (and screen readers),
+   not for people: off screen, but kept in the page. */
 
-.category-note {
-    max-width: 40rem;
-    margin: 3rem auto 0;
-    padding: 0 1rem;
-    text-align: center;
-}
-
-.category-note h1 {
-    font-size: 1.1rem;
-    letter-spacing: normal;
-    font-weight: 600;
-    color: var(--muted);
-    margin: 0;
-}
-
-.category-intro {
-    margin: 0.5rem 0 0;
-    font-size: 0.9rem;
-    color: var(--muted);
-}
-
-.category-contents {
-    margin-top: 0.75rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-}
-
-.category-contents summary {
-    cursor: pointer;
-}
-
-.category-contents p {
-    margin: 0.5rem 0 0;
-    line-height: 1.6;
-}
-
-/* Every category page, as links. The menu above is buttons driven by
-   JavaScript, so this is what a crawler follows. Hidden from view: as a
-   visible row it read as clutter at the foot of every page. */
+.category-note,
 .category-index {
-    /* Links for crawlers, not for people: the menu above already offers every
-       category. Off screen, but kept in the page (and for screen readers),
-       since nothing else links to the category pages. */
     position: absolute;
     width: 1px;
     height: 1px;

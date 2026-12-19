@@ -295,7 +295,8 @@ it is pure JavaScript state: the page's `<h1>`, which is the category's label
 `category_intro` line, and the category's item names in a `<details>` that is
 **closed by default** — the names are the answers the game asks players to
 recall, so they belong in the markup without being shown to a player who didn't
-ask for them. `label_contents` is that block's summary (localize it like any
+ask for them. The whole block is hidden from view (it is for crawlers and
+screen readers, not for people). `label_contents` is that block's summary (localize it like any
 other label); `contents_max` caps a long list at 200 names.
 
 Every page also carries a `<nav>` of real links to each category page, hidden

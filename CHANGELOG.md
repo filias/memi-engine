@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-19
+
+### Changed
+- A category page's note (its heading, intro line and "what's in this
+  category" list) is hidden from view as well. It stays in the page for
+  search engines and screen readers.
+
 ## [0.12.1] - 2026-12-19
 
 ### Changed
