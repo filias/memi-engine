@@ -807,18 +807,6 @@ h1 a {
     color: var(--accent);
 }
 
-/* Room beside the centred card: 500px card + 2 × (gap + panel). The panel hangs
-   off the card's right edge so the card never shifts when it appears. */
-@media (min-width: 1200px) {
-    .details {
-        position: absolute;
-        top: 0;
-        left: calc(100% + 2rem);
-        width: 320px;
-        margin-top: 0;
-    }
-}
-
 /* Phones: the square card fills the width and pushes everything under it below
    the fold, so pin "know more" to the bottom of the screen while it's showing
    (app.js toggles its inline display on reveal). */
@@ -889,4 +877,441 @@ h1 a {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+}
+
+/* --- The game page: top bar, filter bar, picture and panel ---
+   Phones (the default here): one column as before — the answer on the card,
+   the panel's parts under it. From 900px wide (A2 of the desktop redesign):
+   the page fits the window, the picture takes all the room the panel leaves,
+   and the panel's size never changes, so nothing moves on reveal. */
+
+.topbar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.topbar .brand {
+    text-align: center;
+}
+
+.filterbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    width: min(500px, 90vw);
+}
+
+.filterbar:not(:has(details.filter:not([hidden]))) .card-count:empty {
+    display: none;
+}
+
+.filter {
+    position: relative;
+}
+
+.filter[hidden] {
+    display: none;
+}
+
+.filter summary {
+    list-style: none;
+    padding: 0.35rem 0.9rem;
+    border: 2px solid var(--border);
+    border-radius: 2rem;
+    color: var(--filter-text);
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    transition: all 0.2s;
+}
+
+.filter summary::-webkit-details-marker {
+    display: none;
+}
+
+.filter summary::after {
+    content: " \25BE";
+}
+
+.filter summary:hover,
+.filter[open] summary {
+    border-color: var(--border-hover);
+    color: var(--filter-hover-text);
+}
+
+.filter:has(button.active) summary {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* The options drop down over the page, so opening one moves nothing. */
+.filter .continent-filter {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: 100;
+    width: max-content;
+    max-width: min(420px, 90vw);
+    justify-content: flex-start;
+    margin: 0;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.9rem;
+    background: var(--card-bg);
+    box-shadow: 0 8px 24px var(--card-shadow);
+}
+
+.continent-filter button[hidden] {
+    display: none;
+}
+
+.card-count {
+    color: var(--subtle);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.panel {
+    width: min(500px, 90vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.panel [hidden] {
+    display: none !important;
+}
+
+/* Phones: the category's name and the question stay off the panel, as before;
+   the answer shows on the card. */
+.panel-head,
+.panel-question,
+.panel-answer,
+.panel-tag {
+    display: none;
+}
+
+.panel-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.panel .reveal-hint {
+    width: auto;
+    text-align: center;
+    margin: 0.75rem 0 0;
+}
+
+.panel .hint {
+    margin-top: 0.25rem;
+}
+
+.panel .details {
+    width: 100%;
+}
+
+#clue-area {
+    text-align: center;
+    margin-top: 0.75rem;
+}
+
+#clue-area .clue-letters {
+    margin: 0 0 0.5rem;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.site-footer {
+    margin-top: 2rem;
+    padding: 0.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.site-footer a {
+    color: var(--link);
+}
+
+.version {
+    text-align: center;
+    padding: 0.5rem;
+    font-size: 0.65rem;
+    color: var(--version-color);
+}
+
+@media (min-width: 900px) and (min-height: 520px) {
+    body.game {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+        align-items: stretch;
+    }
+
+    /* Top bar: the name, the menu, then links and themes. */
+    .game .topbar {
+        flex-direction: row;
+        flex: none;
+        gap: 1.25rem;
+        height: 60px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .game .brand {
+        flex: none;
+        display: flex;
+        align-items: baseline;
+        gap: 0.6rem;
+        text-align: left;
+    }
+
+    .game .brand h1,
+    .game .brand .site-title {
+        margin: 0;
+        font-size: 1.5rem;
+        letter-spacing: 0.08em;
+    }
+
+    .game .brand .subtitle {
+        margin: 0;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    /* The menu scrolls sideways rather than wrap the bar onto two lines. */
+    .game .menu {
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .game .menu::-webkit-scrollbar {
+        display: none;
+    }
+
+    .game .menu .categories {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        margin: 0;
+        padding: 0;
+        gap: 0.4rem;
+    }
+
+    .game .menu #submenu-buttons {
+        display: flex;
+        gap: 0.4rem;
+    }
+
+    .game .menu .categories button {
+        padding: 0.3rem 0.85rem;
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+
+    .game .menu .back-btn {
+        font-size: 0.9rem !important;
+        padding: 0.25rem 0.7rem !important;
+    }
+
+    .game .top-right,
+    .game .theme-picker {
+        position: static;
+        flex: none;
+    }
+
+    .game .top-right {
+        gap: 0.9rem;
+    }
+
+    /* Filters on the left, the card count on the right; the bar keeps its
+       height when the category has no filters, so the picture doesn't move. */
+    .game .filterbar {
+        flex: none;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        width: auto;
+        height: 52px;
+        margin: 0;
+        padding: 0 24px;
+    }
+
+    .game .card-count {
+        margin-left: auto;
+    }
+
+    .game .stage {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 20px;
+        padding: 0 24px 20px;
+    }
+
+    /* The picture takes every pixel the panel leaves. */
+    .game .card {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+        height: 100%;
+        aspect-ratio: auto;
+    }
+
+    .game .card img {
+        padding: 1.25rem;
+    }
+
+    /* The answer is the panel's; the picture stays clear. */
+    .game .card .answer,
+    .game .card .tag {
+        display: none !important;
+    }
+
+    .game .panel {
+        flex: none;
+        width: 330px;
+        height: 100%;
+        align-items: stretch;
+        text-align: left;
+        padding: 1.4rem 1.4rem 0.75rem;
+        border-radius: 1rem;
+        background: var(--card-bg);
+        box-shadow: 0 4px 20px var(--card-shadow);
+        overflow: hidden;
+    }
+
+    .game .panel-head {
+        display: block;
+        padding-bottom: 1.1rem;
+        margin-bottom: 1.1rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .game .panel-title {
+        font-size: 1.35rem;
+        font-weight: bold;
+        color: var(--heading);
+        line-height: 1.25;
+    }
+
+    .game .panel-intro {
+        margin-top: 0.4rem;
+        color: var(--subtle);
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+
+    .game .panel-card {
+        flex: 1;
+        min-height: 0;
+        align-items: stretch;
+    }
+
+    .game .panel-question {
+        display: block;
+        font-size: 1.6rem;
+        font-weight: bold;
+        color: var(--accent);
+    }
+
+    .game .panel-answer {
+        display: block;
+        font-size: 1.6rem;
+        font-weight: bold;
+        line-height: 1.2;
+        color: var(--heading);
+    }
+
+    .game .panel-tag {
+        display: block;
+        margin-top: 0.35rem;
+        color: var(--accent);
+        font-weight: bold;
+    }
+
+    .game .panel-tag .tag-dates {
+        color: var(--subtle);
+        font-weight: normal;
+        font-style: italic;
+    }
+
+    .game .panel .reveal-hint,
+    .game .panel .hint {
+        text-align: left;
+        margin: 0.4rem 0 0;
+    }
+
+    /* The details sit flat in the panel; its answer is already the heading. */
+    /* A long summary scrolls inside the panel; the buttons under it stay put. */
+    .game .panel .details {
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        margin: 1rem 0 0;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+    }
+
+    .game .panel .details-title {
+        display: none;
+    }
+
+    .game .panel .details > * {
+        flex-shrink: 0;
+    }
+
+    .game .panel .details-title + .details-area {
+        margin-top: 0;
+    }
+
+    .game .panel .details-map {
+        height: 200px;
+    }
+
+    .game #clue-area {
+        text-align: left;
+        margin-top: 1.25rem;
+    }
+
+    .game .controls {
+        justify-content: flex-start;
+        margin-top: 1.25rem;
+    }
+
+    .game .panel-foot {
+        margin-top: auto;
+        padding-top: 1rem;
+    }
+
+    .game .site-footer {
+        margin: 0;
+        padding: 0.25rem 0;
+        text-align: left;
+    }
+
+    .game .version {
+        text-align: left;
+        padding: 0.25rem 0 0;
+    }
 }

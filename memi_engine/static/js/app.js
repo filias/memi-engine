@@ -205,12 +205,89 @@ function shareCategory() {
 
 function updateFilters() {
     syncUrl();
+    updatePanelHead();
     for (const [filterName, filterInfo] of Object.entries(FILTER_CONFIG)) {
+        const box = document.getElementById(filterName + '-filter-box');
         const el = document.getElementById(filterName + '-filter');
-        if (!el) continue;
-        const show = selectedCategories.some(c => filterInfo.categories.includes(c));
-        el.style.display = show ? 'flex' : 'none';
+        if (!box || !el) continue;
+        // Only the options the selected categories have: two categories can
+        // share a filter's name with different options.
+        const allowed = new Set();
+        for (const c of selectedCategories) {
+            for (const o of ((filterInfo.by_category || {})[c] || [])) allowed.add(o);
+        }
+        // In the category's own order (easy, medium, hard), not the merged one.
+        for (const o of allowed) {
+            const b = el.querySelector('button[data-option="' + CSS.escape(o) + '"]');
+            if (b) el.appendChild(b);
+        }
+        box.hidden = allowed.size === 0;
+        if (box.hidden) box.open = false;
+        el.querySelectorAll('button').forEach(b => {
+            const ok = allowed.has(b.dataset.option);
+            b.hidden = !ok;
+            if (!ok && b.classList.contains('active')) {
+                b.classList.remove('active');
+                const arr = activeFilters[filterName] || [];
+                const i = arr.indexOf(b.dataset.option);
+                if (i !== -1) arr.splice(i, 1);
+            }
+        });
+        updateFilterValue(filterName);
     }
+}
+
+// A filter's dropdown shows what it is set to: "region: asia, africa".
+function updateFilterValue(filterName) {
+    const el = document.getElementById(filterName + '-filter-value');
+    if (!el) return;
+    const values = activeFilters[filterName] || [];
+    el.textContent = values.length ? values.join(', ') : LABELS.all;
+}
+
+// Close an open filter dropdown when the click lands outside it.
+document.addEventListener('click', e => {
+    document.querySelectorAll('details.filter[open]').forEach(d => {
+        if (!d.contains(e.target)) d.open = false;
+    });
+});
+
+// The panel's top: the category being played and a line about it; on the
+// home page, the game's description.
+function updatePanelHead() {
+    const head = document.getElementById('panel-head');
+    const title = document.getElementById('panel-title');
+    const intro = document.getElementById('panel-intro');
+    if (!head) return;
+    let t = '', i = '';
+    if (selectedCategories.length === 1) {
+        const info = (typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[selectedCategories[0]]) || {};
+        t = info.label || '';
+        i = info.intro || '';
+    } else if (selectedCategories.length > 1) {
+        const allBtn = document.querySelector('#submenu-buttons .all-btn.active');
+        t = (currentGroup || '') + (allBtn ? ' · ' + allBtn.textContent : '');
+    } else {
+        i = LABELS.homeIntro || '';
+    }
+    title.textContent = t;
+    title.hidden = !t;
+    intro.textContent = i;
+    intro.hidden = !i;
+    head.hidden = !t && !i;
+    if (selectedCategories.length === 0) {
+        document.getElementById('panel-question').hidden = true;
+        const count = document.getElementById('card-count');
+        if (count) count.textContent = '';
+    }
+}
+
+// "23 of 100 cards" over the picture, from the card the server just sent.
+function updateCount(data) {
+    const el = document.getElementById('card-count');
+    if (!el || !data || typeof data.total !== 'number') return;
+    const label = data.count < data.total ? LABELS.cardCount : LABELS.cardTotal;
+    el.textContent = label.replace('{count}', data.count).replace('{total}', data.total);
 }
 
 function toggleFilter(filterName, value, btn) {
@@ -224,6 +301,7 @@ function toggleFilter(filterName, value, btn) {
         arr.splice(idx, 1);
         btn.classList.remove('active');
     }
+    updateFilterValue(filterName);
     seenItems = [];
     if (loaded || selectedCategories.length > 0) loadNew();
 }
@@ -294,6 +372,9 @@ async function loadNew() {
     status.textContent = LABELS.loading;
     status.className = 'loading';
     hint.textContent = '';
+    document.getElementById('panel-question').hidden = true;
+    document.getElementById('panel-answer').hidden = true;
+    document.getElementById('panel-tag').hidden = true;
     const reportBtn = document.getElementById('report-btn');
     reportBtn.style.display = 'none';
     reportBtn.textContent = LABELS.report;
@@ -402,6 +483,8 @@ function setCurrent(data) {
     currentAudio = data.audio || null;
     currentItem = data.item || data.name;
     currentCats = selectedCategories.join(',');
+    updateCount(data);
+    document.getElementById('panel-question').hidden = false;
     // Audio that is part of the question (hear it, then answer) is playable
     // before the reveal; otherwise the button waits for the answer.
     document.getElementById('speak-btn').hidden =
@@ -589,12 +672,19 @@ function handleClick() {
     if (!revealed) {
         document.getElementById('answer').textContent = currentName;
         document.getElementById('card').classList.add('revealed');
+        document.getElementById('panel-question').hidden = true;
+        const panelAnswer = document.getElementById('panel-answer');
+        panelAnswer.textContent = currentName;
+        panelAnswer.hidden = false;
         document.getElementById('hint').textContent = LABELS.clickForNew;
         document.getElementById('clue-area').style.display = 'none';
         const revealHintEl = document.getElementById('reveal-hint');
         if (revealHintEl) revealHintEl.textContent = '';
         if (currentTag) {
             showTag(document.getElementById('tag'));
+            const panelTag = document.getElementById('panel-tag');
+            panelTag.innerHTML = document.getElementById('tag').innerHTML;
+            panelTag.hidden = false;
         }
         if (currentMoreUrl) {
             const moreLink = document.getElementById('more-link');
@@ -653,3 +743,13 @@ function clickThroughTo(key) {
 if (typeof INITIAL_CATEGORY !== 'undefined' && INITIAL_CATEGORY) {
     startInitialCategory(INITIAL_CATEGORY);
 }
+
+// Space does what a click on the card does: reveal, then the next card. Not
+// while a control has the focus (space presses it) or something is typed.
+document.addEventListener('keydown', e => {
+    if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('button, a, input, textarea, select, summary, [contenteditable]')) return;
+    e.preventDefault();
+    handleClick();
+});

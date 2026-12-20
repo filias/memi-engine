@@ -3,53 +3,70 @@
 <head>
     {% include "head.html" %}
 </head>
-<body class="layout-{{ config.layout }}">
-    <div class="theme-picker">
-        <span class="theme-label">{{ config.label_theme }}</span>
-        {% for theme in config.themes %}
-        <div class="theme-dot" data-theme="{{ theme }}" title="{{ theme }}" onclick='setTheme({{ theme | tojson }})'></div>
+<body class="game layout-{{ config.layout }}">
+    {#- Desktop: a top bar (title, menu, links), a filter bar with the card
+        count, then the picture beside a panel that never moves — its top names
+        the category, its bottom follows the card (question, answer, details).
+        Phones stack the same blocks in one column, the answer on the card. #}
+    <header class="topbar">
+        <div class="brand">
+            {#- A category's page is about that category, so its name is the
+                page's one <h1> (in the note below the game); the game's name
+                keeps the look. #}
+            {%- if category %}
+            <p class="site-title">{{ config.title }}</p>
+            {%- else %}
+            <h1>{{ config.title }}</h1>
+            {%- endif %}
+            <p class="subtitle">{{ config.subtitle }}</p>
+        </div>
+
+        <nav class="menu" aria-label="{{ config.label_pick_category }}">
+            <div class="categories" id="main-categories">
+                {% for item in top_level %}
+                {% if item.has_submenu %}
+                <button data-label="{{ item.label }}" onclick='toggleSubmenu({{ item.label | tojson }})'>{{ item.text or item.label }}</button>
+                {% else %}
+                <button data-label="{{ item.label }}" onclick='selectCategory({{ item.key | tojson }}); this.classList.add("active")'>{{ item.text or item.label }}</button>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <div class="categories submenu" id="submenu" style="display:none">
+                <button class="back-btn" onclick="closeSubmenu()">&larr;</button>
+                <div id="submenu-buttons"></div>
+            </div>
+        </nav>
+
+        <div class="top-right">
+            {% if config.sponsor_url %}
+            <a href="{{ config.sponsor_url }}" target="_blank" rel="noopener" class="about-link sponsor-heart" title="{{ config.sponsor_text }}">&#9825; {{ config.sponsor_text }}</a>
+            {% endif %}
+            <a href="{{ prefix }}/about" class="about-link">{{ config.label_about }}</a>
+            {% include "languages.html" %}
+        </div>
+        <div class="theme-picker">
+            <span class="theme-label">{{ config.label_theme }}</span>
+            {% for theme in config.themes %}
+            <div class="theme-dot" data-theme="{{ theme }}" title="{{ theme }}" onclick='setTheme({{ theme | tojson }})'></div>
+            {% endfor %}
+        </div>
+    </header>
+
+    <div class="filterbar" id="filterbar">
+        {% for filter_name, filter_info in filters.items() %}
+        <details class="filter" id="{{ filter_name }}-filter-box" hidden>
+            <summary>{{ filter_name }}: <span class="filter-value" id="{{ filter_name }}-filter-value">{{ config.label_all }}</span></summary>
+            <div class="continent-filter" id="{{ filter_name }}-filter">
+                {% for option in filter_info.options %}
+                <button data-option="{{ option }}" onclick='toggleFilter({{ filter_name | tojson }}, {{ option | tojson }}, this)'>{{ option }}</button>
+                {% endfor %}
+            </div>
+        </details>
         {% endfor %}
-    </div>
-    <div class="top-right">
-        {% if config.sponsor_url %}
-        <a href="{{ config.sponsor_url }}" target="_blank" rel="noopener" class="about-link sponsor-heart" title="{{ config.sponsor_text }}">&#9825; {{ config.sponsor_text }}</a>
-        {% endif %}
-        <a href="{{ prefix }}/about" class="about-link">{{ config.label_about }}</a>
-        {% include "languages.html" %}
-    </div>
-    {#- A category's page is about that category, so its name is the page's
-        one <h1> (in the note below the game); the game's name keeps the look. #}
-    {%- if category %}
-    <p class="site-title">{{ config.title }}</p>
-    {%- else %}
-    <h1>{{ config.title }}</h1>
-    {%- endif %}
-    <p class="subtitle">{{ config.subtitle }}</p>
-
-    <div class="categories" id="main-categories">
-        {% for item in top_level %}
-        {% if item.has_submenu %}
-        <button data-label="{{ item.label }}" onclick='toggleSubmenu({{ item.label | tojson }})'>{{ item.text or item.label }}</button>
-        {% else %}
-        <button data-label="{{ item.label }}" onclick='selectCategory({{ item.key | tojson }}); this.classList.add("active")'>{{ item.text or item.label }}</button>
-        {% endif %}
-        {% endfor %}
+        <span class="card-count" id="card-count" aria-live="polite"></span>
     </div>
 
-    <div class="categories submenu" id="submenu" style="display:none">
-        <button class="back-btn" onclick="closeSubmenu()">&larr;</button>
-        <div id="submenu-buttons" style="display:flex; gap:0.75rem; flex-wrap:wrap; justify-content:center;"></div>
-    </div>
-
-    {% for filter_name, filter_info in filters.items() %}
-    <div class="continent-filter" id="{{ filter_name }}-filter">
-        {% for option in filter_info.options %}
-        <button onclick='toggleFilter({{ filter_name | tojson }}, {{ option | tojson }}, this)'>{{ option }}</button>
-        {% endfor %}
-    </div>
-    {% endfor %}
-
-    <div class="reveal-hint" id="reveal-hint"></div>
     <div class="stage">
     <div class="card" id="card" onclick="handleClick()">
         <span class="loading" id="status">{{ config.label_pick_category }}</span>
@@ -67,26 +84,51 @@
         </div>
         {% endif %}
     </div>
-    {% if config.layout == "enriched" %}
-    <aside class="details" id="details" hidden>
-        <h2 class="details-title" id="details-title"></h2>
-        <a class="details-area" id="details-area" target="_blank" rel="noopener" hidden></a>
-        <p class="details-text" id="details-text" hidden></p>
-        <div class="details-map" id="details-map" hidden></div>
-        <a class="details-map-link" id="details-map-link" target="_blank" rel="noopener" hidden>{{ config.label_open_map }} &nearr;</a>
+
+    <aside class="panel" id="panel">
+        <div class="panel-head" id="panel-head"{% if not category and not config.description %} hidden{% endif %}>
+            <p class="panel-title" id="panel-title"{% if not category %} hidden{% endif %}>{{ category.label if category else "" }}</p>
+            <p class="panel-intro" id="panel-intro">{{ category.intro if category else config.description }}</p>
+        </div>
+        <div class="panel-card">
+            <p class="panel-question" id="panel-question" hidden>{{ config.label_what_is_it }}</p>
+            <p class="panel-answer" id="panel-answer" hidden></p>
+            <p class="panel-tag" id="panel-tag" hidden></p>
+            <p class="reveal-hint" id="reveal-hint"></p>
+            <p class="hint" id="hint"></p>
+            {% if config.layout == "enriched" %}
+            <div class="details" id="details" hidden>
+                <h2 class="details-title" id="details-title"></h2>
+                <a class="details-area" id="details-area" target="_blank" rel="noopener" hidden></a>
+                <p class="details-text" id="details-text" hidden></p>
+                <div class="details-map" id="details-map" hidden></div>
+                <a class="details-map-link" id="details-map-link" target="_blank" rel="noopener" hidden>{{ config.label_open_map }} &nearr;</a>
+            </div>
+            {% endif %}
+            <div id="clue-area" style="display:none;">
+                <p id="clue-letters" class="clue-letters"></p>
+                <button id="clue-btn" onclick="revealLetter()">{{ config.label_show_letter }}</button>
+            </div>
+            <div class="controls">
+                <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
+                <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
+                <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
+                <button id="share-btn" class="bottom-btn" type="button" onclick="shareCategory()" hidden>{{ config.label_share }}</button>
+            </div>
+            <div class="panel-foot">
+                {% for footer_id, footer_html in config.footers.items() %}
+                <footer id="{{ footer_id }}-footer" class="site-footer" style="display:none">
+                    {{ footer_html | safe }}
+                </footer>
+                {% endfor %}
+                <footer id="wikipedia-footer" class="site-footer">
+                    Images from <a href="https://www.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>
+                    &amp; <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>
+                </footer>
+                <p class="version">{{ version }}</p>
+            </div>
+        </div>
     </aside>
-    {% endif %}
-    </div>
-    <p class="hint" id="hint"></p>
-    <div style="display:flex; align-items:center; justify-content:center; gap:0.75rem; margin-top:1rem;">
-        <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
-        <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
-        <button id="share-btn" class="bottom-btn" type="button" onclick="shareCategory()" hidden>{{ config.label_share }}</button>
-        <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
-    </div>
-    <div id="clue-area" style="display:none; text-align:center;">
-        <button id="clue-btn" onclick="revealLetter()">{{ config.label_show_letter }}</button>
-        <p id="clue-letters" class="clue-letters"></p>
     </div>
 
     {# A category landing page says, in the markup, which category it is and
@@ -129,7 +171,12 @@
         all: {{ config.label_all | tojson }},
         share: {{ config.label_share | tojson }},
         linkCopied: {{ config.label_link_copied | tojson }},
+        cardCount: {{ config.label_card_count | tojson }},
+        cardTotal: {{ config.label_card_total | tojson }},
+        homeIntro: {{ config.description | tojson }},
     };
+    // The side panel's heading and intro for each category key.
+    var CATEGORY_INFO = {{ category_info | tojson }};
     var FILTER_CONFIG = {{ filters | tojson }};
     // Deep-link target: a category key when the page was opened via /<slug> or
     // ?cat=<key>, else null. app.js opens straight into it on load.
@@ -144,11 +191,6 @@
     <script id="subcategories-data" type="application/json">{{ subcategories | tojson }}</script>
     <script src="{{ url_for('static', filename='js/app.js') }}?v={{ version }}"></script>
 
-    {% for footer_id, footer_html in config.footers.items() %}
-    <footer id="{{ footer_id }}-footer" style="display:none; margin-top:3rem; padding:1rem; text-align:center; font-size:0.75rem; color:var(--muted);">
-        {{ footer_html | safe }}
-    </footer>
-    {% endfor %}
     {%- if category_index %}
     <nav class="category-index" aria-label="{{ config.label_pick_category }}">
         {%- for label, slug in category_index %}
@@ -156,11 +198,6 @@
         {%- endfor %}
     </nav>
     {%- endif %}
-    <footer id="wikipedia-footer" style="margin-top:3rem; padding:1rem; text-align:center; font-size:0.75rem; color:var(--muted);">
-        Images from <a href="https://www.wikipedia.org/" target="_blank" rel="noopener" style="color:var(--link);">Wikipedia</a>
-        &amp; <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener" style="color:var(--link);">Wikimedia Commons</a>
-    </footer>
-    <div style="text-align:center; padding:1rem; font-size:0.65rem; color:var(--version-color);">{{ version }}</div>
     {% if config.analytics_html %}
     {{ config.analytics_html | safe }}
     {% endif %}

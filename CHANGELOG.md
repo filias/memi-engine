@@ -6,6 +6,34 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-20
+
+### Changed
+- A new desktop layout. From 900px wide the game fits the window without
+  scrolling. There is a top bar (name, menu, links, themes), then a bar with
+  the filters and the card count, then the picture beside a fixed side panel.
+  The picture takes all the room the panel leaves. The panel's top names the
+  category; its bottom holds the question, then the answer, details and
+  buttons. Its size never changes, so nothing moves when the answer shows.
+  Phones keep the single column.
+- Filters are dropdowns that show what they are set to ("region: asia,
+  africa").
+- Pictures are requested 1280px wide (from 400–800px), so the larger picture
+  stays sharp.
+
+### Added
+- The card count: "23 of 100 cards" (`label_card_count`), or "100 cards"
+  when no filter narrows it (`label_card_total`). `/api/random` returns
+  `count` and `total`.
+- `label_what_is_it`, the panel's question before the reveal.
+- Space reveals the answer, then moves to the next card.
+
+### Fixed
+- When two categories share a filter's name with different options, each now
+  offers its own. Before, only the first category's options were offered
+  (historical events had no "medium" difficulty). Options also keep the
+  provider's order, not the alphabet's, so eras run oldest first.
+
 ## [0.12.2] - 2026-12-19
 
 ### Changed

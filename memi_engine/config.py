@@ -74,6 +74,12 @@ class MemiConfig:
     label_all: str = "all"  # submenu chip that plays every category in the group
     label_share: str = "share"  # shares the category being played
     label_link_copied: str = "link copied"  # where the browser can't share
+    # The desktop side panel, before the answer is revealed.
+    label_what_is_it: str = "what is it?"
+    # The card count over the picture: {count} the filters leave of {total};
+    # label_card_total when no filter narrows it.
+    label_card_count: str = "{count} of {total} cards"
+    label_card_total: str = "{total} cards"
     done_html: str = ""  # Custom HTML shown when all items are done
 
     # Favicon: background of the rounded square (default dark goldenrod)

@@ -238,6 +238,15 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             filters=all_filters,
             initial_category=initial_category,
             category_slugs=seo.canonical_slugs(registry.get_all()),
+            # The side panel's heading and intro for whichever category is
+            # playing; the game changes category without loading a page.
+            category_info={
+                key: {
+                    "label": seo.category_label(key, cfg.category_labels),
+                    "intro": seo.category_intro(cfg, key, len(_category_items(key))),
+                }
+                for key in registry.get_all()
+            },
             category=category,
             # Real links to every category page. The menu is buttons wired to
             # JavaScript, so until now nothing on the site linked to a landing
@@ -456,6 +465,18 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         resp.mimetype = "application/manifest+json"
         return resp
 
+    def _filtered_items(provider) -> list[str]:
+        """The provider's items that the request's filters leave, unexcluded."""
+        items = list(provider.items)
+        for filter_name, filter_map in provider.filters.items():
+            param = request.args.get(filter_name, "")
+            if param:
+                allowed = set()
+                for val in param.split(","):
+                    allowed.update(filter_map.get(val, []))
+                items = [i for i in items if i in allowed]
+        return [i for i in items if i not in _excluded_items]
+
     @app.route("/api/random")
     def random_item():
         # A game played in another of its languages: answers and tags in it,
@@ -477,22 +498,19 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
 
         seen = _seen_items(provider_items_for=cat_list)
 
+        # The card count over the filter bar: every card of the selected
+        # categories, and those the filters leave.
+        total = sum(
+            len([i for i in registry.get(c).items if i not in _excluded_items])
+            for c in cat_list
+        )
+        count = sum(len(_filtered_items(registry.get(c))) for c in cat_list)
+
         category = random.choice(cat_list)
         provider = registry.get(category)
-        items = list(provider.items)
-
-        # Apply filters
-        for filter_name, filter_map in provider.filters.items():
-            param = request.args.get(filter_name, "")
-            if param:
-                allowed = set()
-                for val in param.split(","):
-                    allowed.update(filter_map.get(val, []))
-                items = [i for i in items if i in allowed]
-                if not items:
-                    return jsonify({"error": f"No items for {filter_name}"}), 400
-
-        items = [i for i in items if i not in _excluded_items]
+        items = _filtered_items(provider)
+        if not items:
+            return jsonify({"error": "No items for these filters"}), 400
         unseen = [i for i in items if i not in seen]
         if not unseen:
             return jsonify({"error": "All items seen"}), 400
@@ -504,6 +522,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                 continue
 
             result["item"] = item
+            result["count"] = count
+            result["total"] = total
 
             # Clean up name
             name = result.get("name", item)
@@ -599,20 +619,29 @@ def _collect_filters() -> dict:
     {
         "continents": {
             "categories": ["geography:countries:flags", ...],
-            "options": ["africa", "america", "asia", ...]
+            "options": ["africa", "america", "asia", ...],
+            "by_category": {"geography:countries:flags": ["africa", ...], ...}
         },
         ...
     }
+
+    Categories can share a filter's name with different options (monuments'
+    difficulty is easy/hard, events' easy/medium/hard): ``options`` is every
+    one of them and ``by_category`` says which belong to which category, so
+    the page offers only the selected category's. Options keep the order the
+    provider gives them (eras run oldest first), not the alphabet's.
     """
     filters: dict = {}
     for key, provider in registry.get_all().items():
         for filter_name, filter_map in provider.filters.items():
-            if filter_name not in filters:
-                filters[filter_name] = {
-                    "categories": [],
-                    "options": sorted(filter_map.keys()),
-                }
-            filters[filter_name]["categories"].append(key)
+            entry = filters.setdefault(
+                filter_name, {"categories": [], "options": [], "by_category": {}}
+            )
+            entry["categories"].append(key)
+            entry["by_category"][key] = list(filter_map.keys())
+            for option in filter_map:
+                if option not in entry["options"]:
+                    entry["options"].append(option)
     return filters
 
 

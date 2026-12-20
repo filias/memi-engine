@@ -76,6 +76,11 @@ def _wiki_api() -> str:
     return f"https://{_WIKIPEDIA_LANG}.wikipedia.org/w/api.php"
 
 
+# How wide a picture to ask Wikimedia for. Big enough for the desktop layout's
+# picture, which fills the window beside the panel, and for a phone's sharp
+# screen. One of Wikimedia's standard thumbnail widths, which it keeps ready.
+THUMB_WIDTH = 1280
+
 # Simple in-memory cache: {key: (result, timestamp)}
 _cache: dict = {}
 _CACHE_TTL = 3600  # 1 hour
@@ -114,7 +119,7 @@ def _fetch_wikipedia_image(title):
                 "action": "query",
                 "titles": title,
                 "prop": "pageimages",
-                "pithumbsize": 800,
+                "pithumbsize": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,
@@ -154,7 +159,7 @@ def _fetch_wikipedia_file_image(filename):
                 "titles": f"File:{filename}",
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 500,
+                "iiurlwidth": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,
@@ -413,7 +418,7 @@ def _fetch_commons_file_image(filename):
                 "titles": f"File:{filename}",
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 400,
+                "iiurlwidth": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,
@@ -645,7 +650,7 @@ def get_river_map(title: str) -> dict | None:
                 "titles": chosen,
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 500,
+                "iiurlwidth": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,
@@ -679,7 +684,7 @@ def _fetch_country_shape(country):
                 "titles": filename,
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 500,
+                "iiurlwidth": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,
@@ -803,7 +808,7 @@ def get_logo_image(title: str) -> dict | None:
                 "titles": logo_file,
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 500,
+                "iiurlwidth": THUMB_WIDTH,
                 "format": "json",
             },
             headers=HEADERS,

@@ -117,6 +117,52 @@ def test_filter_narrows_items():
         assert data["item"] == "Japan"
 
 
+def test_card_count_follows_the_filters():
+    class Countries(CategoryProvider):
+        key = "geo:countries"
+        items = ["France", "Spain", "Japan"]
+        filters = {"continent": {"europe": ["France", "Spain"], "asia": ["Japan"]}}
+
+        def get_image(self, item):
+            return {"name": item, "image": f"http://img.test/{item}.png"}
+
+    register(Countries())
+    client = create_app(MemiConfig()).test_client()
+    data = client.get("/api/random?cats=geo:countries").get_json()
+    assert (data["count"], data["total"]) == (3, 3)
+    data = client.get("/api/random?cats=geo:countries&continent=europe").get_json()
+    assert (data["count"], data["total"]) == (2, 3)
+
+
+def test_filter_options_belong_to_their_category():
+    """Two categories can share a filter's name with different options: each
+    keeps its own, in its own order, and the page offers all of them."""
+    from memi_engine.app import _collect_filters
+
+    class Monuments(CategoryProvider):
+        key = "demo:monuments"
+        items = ["Colosseum"]
+        filters = {"difficulty": {"easy": ["Colosseum"], "hard": []}}
+
+    class Events(CategoryProvider):
+        key = "demo:events"
+        items = ["Moon landing"]
+        filters = {"difficulty": {"easy": ["Moon landing"], "medium": [], "hard": []},
+                   "eras": {"modern": [], "ancient": []}}
+
+    register(Monuments())
+    register(Events())
+    filters = _collect_filters()
+    by_category = filters["difficulty"]["by_category"]
+    assert by_category["demo:monuments"] == ["easy", "hard"]
+    assert by_category["demo:events"] == ["easy", "medium", "hard"]
+    assert set(filters["difficulty"]["options"]) == {"easy", "medium", "hard"}
+    # The provider's order, not the alphabet's.
+    assert filters["eras"]["options"] == ["modern", "ancient"]
+    page = create_app(MemiConfig()).test_client().get("/").data.decode()
+    assert 'data-option="medium"' in page
+
+
 def test_report_endpoint(client):
     resp = client.post("/api/report", json={"item": "Alpha", "cats": "demo:items"})
     assert resp.status_code == 200
@@ -246,7 +292,7 @@ def test_classic_layout_omits_details():
     client = create_app(MemiConfig()).test_client()
     assert "details" not in client.get("/api/random?cats=demo:detailed").get_json()
     page = client.get("/").data.decode()
-    assert 'class="layout-classic"' in page
+    assert 'class="game layout-classic"' in page
     assert 'id="details"' not in page
 
 
@@ -257,7 +303,7 @@ def test_enriched_layout_passes_details_through():
     assert data["details"]["area"]["name"] == "Kazimierz"
     assert data["details"]["map"] == {"lat": 50.05, "lon": 19.94}
     page = client.get("/").data.decode()
-    assert 'class="layout-enriched"' in page
+    assert 'class="game layout-enriched"' in page
     assert 'id="details"' in page
 
 
