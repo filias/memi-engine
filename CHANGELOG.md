@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-20
+
+### Fixed
+- On desktop, the answer and its tag (a year, a date) show on the picture
+  again when revealed, as they did before 0.13.0. The panel keeps them too.
+
 ## [0.13.0] - 2026-12-20
 
 ### Changed
