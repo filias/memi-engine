@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-20
+
+### Added
+- `CategoryProvider.question`: what the panel asks before the reveal, for a
+  category that doesn't ask "what is it?" (a poster category asking for the
+  year). `/api/random` returns it as `question`.
+
 ## [0.13.1] - 2026-12-20
 
 ### Fixed

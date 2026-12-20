@@ -484,7 +484,9 @@ function setCurrent(data) {
     currentItem = data.item || data.name;
     currentCats = selectedCategories.join(',');
     updateCount(data);
-    document.getElementById('panel-question').hidden = false;
+    const question = document.getElementById('panel-question');
+    question.textContent = data.question || LABELS.whatIsIt;
+    question.hidden = false;
     // Audio that is part of the question (hear it, then answer) is playable
     // before the reveal; otherwise the button waits for the answer.
     document.getElementById('speak-btn').hidden =

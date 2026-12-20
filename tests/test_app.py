@@ -163,6 +163,24 @@ def test_filter_options_belong_to_their_category():
     assert 'data-option="medium"' in page
 
 
+def test_a_category_can_ask_its_own_question():
+    class Posters(CategoryProvider):
+        key = "demo:posters"
+        items = ["Casablanca"]
+        question = "which year?"
+
+        def get_image(self, item):
+            return {"name": "1942", "image": "http://img.test/c.png"}
+
+    register(Posters())
+    register(StaticProvider())
+    client = create_app(MemiConfig()).test_client()
+    assert client.get("/api/random?cats=demo:posters").get_json()["question"] == (
+        "which year?"
+    )
+    assert "question" not in client.get("/api/random?cats=demo:items").get_json()
+
+
 def test_report_endpoint(client):
     resp = client.post("/api/report", json={"item": "Alpha", "cats": "demo:items"})
     assert resp.status_code == 200

@@ -41,6 +41,10 @@ class CategoryProvider:
             picture a shared link shows), first, in this order. The rest of
             the grid is filled from ``items``. Empty (the default) lets the
             engine choose, the same way every time.
+        question: What the panel asks before the reveal, when it isn't the
+            game's ``label_what_is_it``: a poster category whose answer is the
+            year asks "which year?". In the game's language; other languages
+            go through ``translations``.
     """
 
     key: str = ""
@@ -51,6 +55,7 @@ class CategoryProvider:
     override_name: bool = False
     footers: list[str] = []
     tag_style: str | None = None  # "plain", "scientific", or None (auto-detect)
+    question: str | None = None
     submenu_default: bool = False
     map_zoom: int | None = None
     map_bounds: tuple[tuple[float, float], tuple[float, float]] | None = None

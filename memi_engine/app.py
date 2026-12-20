@@ -553,6 +553,14 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             if provider.light_bg:
                 result["light_bg"] = True
 
+            # The panel's question, when the category asks its own.
+            if provider.question:
+                result["question"] = (
+                    provider.translate(provider.question, lang)
+                    if lang != base_lang
+                    else provider.question
+                )
+
             # Speaker button on reveal (any layout).
             audio = provider.get_audio(item)
             if audio:
