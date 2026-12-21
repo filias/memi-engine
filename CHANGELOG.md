@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-21
+
+### Fixed
+- Going back in the category menu, or opening another group, no longer leaves
+  the game stuck: the card on screen keeps playing its category until another
+  one is picked, so clicking it always brings the next card.
+- A card loaded or preloaded for one category or filter can no longer show up
+  after switching to another, and two loads at once can't leave the picture
+  on "loading".
+
 ## [0.13.2] - 2026-12-20
 
 ### Added

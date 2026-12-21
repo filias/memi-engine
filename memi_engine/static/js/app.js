@@ -16,6 +16,11 @@ let lettersRevealed = 0;
 let seenItems = [];
 let prefetchedData = null;
 let prefetchedImage = null;
+let prefetchedCats = '';
+// Bumped by each load and preload, so an older one that finishes late can't
+// put its card on screen over a newer one.
+let loadGeneration = 0;
+let prefetchGeneration = 0;
 
 // Generic filter state: {filterName: [selectedValues]}
 let activeFilters = {};
@@ -24,6 +29,7 @@ const subcategories = JSON.parse(document.getElementById('subcategories-data').t
 
 function selectCategory(cat) {
     selectedCategories = [cat];
+    seenItems = [];
     document.querySelectorAll('#main-categories button').forEach(b => {
         if (b.classList.contains('back-btn')) return;
         b.classList.remove('active');
@@ -52,14 +58,15 @@ function renderSubmenu(items, group) {
         if (sub.children) {
             btn.onclick = function() {
                 menuStack.push({items, group: currentGroup});
-                selectedCategories = [];
-                seenItems = [];
                 renderSubmenu(sub.children, sub.label);
                 startSubmenuDefault(sub.children);
             };
         } else {
             btn.dataset.key = sub.key;
             btn.onclick = function() { selectSubcategory(sub.key, this); };
+            if (selectedCategories.length === 1 && selectedCategories[0] === sub.key) {
+                btn.classList.add('active');
+            }
             leafKeys.push(sub.key);
         }
         buttons.appendChild(btn);
@@ -74,6 +81,10 @@ function renderSubmenu(items, group) {
         allBtn.className = 'all-btn';
         allBtn.textContent = LABELS.all;
         allBtn.onclick = function() { selectAllSubcategories(leafKeys, this); };
+        if (selectedCategories.length === leafKeys.length &&
+            leafKeys.every(k => selectedCategories.includes(k))) {
+            allBtn.classList.add('active');
+        }
         buttons.appendChild(allBtn);
     }
 
@@ -81,11 +92,10 @@ function renderSubmenu(items, group) {
     submenu.style.display = 'flex';
 }
 
+// Opening a menu only shows its categories: the card on screen keeps playing
+// until another category is picked, so a click on it always has a next card.
 function toggleSubmenu(parent) {
-    selectedCategories = [];
-    seenItems = [];
     menuStack = [];
-    syncUrl();
     renderSubmenu(subcategories[parent], parent);
     startSubmenuDefault(subcategories[parent]);
 }
@@ -113,6 +123,7 @@ function markSubmenuActive(btn) {
 function selectSubcategory(key, btn) {
     if (selectedCategories.length === 1 && selectedCategories[0] === key) return;
     selectedCategories = [key];
+    seenItems = [];
     markSubmenuActive(btn);
     updateFilters();
     loadNew();
@@ -123,6 +134,7 @@ function selectAllSubcategories(keys, btn) {
         keys.every(k => selectedCategories.includes(k));
     if (same) return;
     selectedCategories = keys.slice();
+    seenItems = [];
     markSubmenuActive(btn);
     updateFilters();
     loadNew();
@@ -157,9 +169,6 @@ function updateClueDisplay() {
 }
 
 function closeSubmenu() {
-    selectedCategories = [];
-    seenItems = [];
-    updateFilters();
     if (menuStack.length > 0) {
         const prev = menuStack.pop();
         renderSubmenu(prev.items, prev.group);
@@ -303,6 +312,10 @@ function toggleFilter(filterName, value, btn) {
     }
     updateFilterValue(filterName);
     seenItems = [];
+    // The preloaded card was picked under the old filters.
+    prefetchedData = null;
+    prefetchedImage = null;
+    prefetchGeneration++;
     if (loaded || selectedCategories.length > 0) loadNew();
 }
 
@@ -342,6 +355,7 @@ function updateFooters(data) {
 
 async function loadNew() {
     if (selectedCategories.length === 0) return;
+    const generation = ++loadGeneration;
 
     const card = document.getElementById('card');
     const image = document.getElementById('image');
@@ -386,7 +400,7 @@ async function loadNew() {
 
     updateFilters();
 
-    if (prefetchedData && prefetchedImage && currentCats === selectedCategories.join(',')) {
+    if (prefetchedData && prefetchedImage && prefetchedCats === selectedCategories.join(',')) {
         const data = prefetchedData;
         image.src = prefetchedImage.src;
         prefetchedData = null;
@@ -417,16 +431,22 @@ async function loadNew() {
         try {
             const resp = await fetch(buildFetchUrl());
             const data = await resp.json();
+            if (generation !== loadGeneration) return;
 
             if (data.error) continue;
 
+            // Load off screen, then show: a newer load can't take this one's
+            // onload and leave it waiting.
+            const img = new Image();
             const loaded_ok = await new Promise(resolve => {
-                image.onload = () => resolve(true);
-                image.onerror = () => resolve(false);
-                image.src = data.image;
+                img.onload = () => resolve(true);
+                img.onerror = () => resolve(false);
+                img.src = data.image;
             });
+            if (generation !== loadGeneration) return;
 
             if (!loaded_ok) continue;
+            image.src = img.src;
 
             seenItems.push(data.item || data.name);
             status.style.display = 'none';
@@ -455,9 +475,11 @@ async function loadNew() {
 
             return;
         } catch (e) {
+            if (generation !== loadGeneration) return;
             continue;
         }
     }
+    if (generation !== loadGeneration) return;
     seenItems = [];
     loaded = false;
     const doneArt = document.getElementById('done-art');
@@ -646,6 +668,8 @@ async function reportItem() {
 
 async function prefetchNext() {
     if (selectedCategories.length === 0) return;
+    const generation = ++prefetchGeneration;
+    const cats = selectedCategories.join(',');
     prefetchedData = null;
     prefetchedImage = null;
     try {
@@ -658,9 +682,10 @@ async function prefetchNext() {
             img.onerror = () => resolve(false);
             img.src = data.image;
         });
-        if (ok) {
+        if (ok && generation === prefetchGeneration) {
             prefetchedData = data;
             prefetchedImage = img;
+            prefetchedCats = cats;
         }
     } catch (e) {}
 }
