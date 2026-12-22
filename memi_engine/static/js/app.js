@@ -38,7 +38,6 @@ function selectCategory(cat) {
     loadNew();
 }
 
-const singleSelectGroups = ['countries', 'movies', 'paintings', 'us states', 'sports'];
 let currentGroup = null;
 let menuStack = [];
 
@@ -49,7 +48,6 @@ function renderSubmenu(items, group) {
     currentGroup = group;
 
     buttons.innerHTML = '';
-    const leafKeys = [];
     for (const sub of items) {
         const btn = document.createElement('button');
         btn.textContent = sub.text || sub.label;
@@ -67,25 +65,8 @@ function renderSubmenu(items, group) {
             if (selectedCategories.length === 1 && selectedCategories[0] === sub.key) {
                 btn.classList.add('active');
             }
-            leafKeys.push(sub.key);
         }
         buttons.appendChild(btn);
-    }
-
-    // "all": play every category of this level together. Not for one-at-a-time
-    // groups, not for a single category, and not when the game already has its
-    // own "…:all" category here.
-    const ownAll = leafKeys.some(k => k.split(':').pop() === 'all');
-    if (leafKeys.length > 1 && !ownAll && !singleSelectGroups.includes(group)) {
-        const allBtn = document.createElement('button');
-        allBtn.className = 'all-btn';
-        allBtn.textContent = LABELS.all;
-        allBtn.onclick = function() { selectAllSubcategories(leafKeys, this); };
-        if (selectedCategories.length === leafKeys.length &&
-            leafKeys.every(k => selectedCategories.includes(k))) {
-            allBtn.classList.add('active');
-        }
-        buttons.appendChild(allBtn);
     }
 
     main.style.display = 'none';
@@ -123,17 +104,6 @@ function markSubmenuActive(btn) {
 function selectSubcategory(key, btn) {
     if (selectedCategories.length === 1 && selectedCategories[0] === key) return;
     selectedCategories = [key];
-    seenItems = [];
-    markSubmenuActive(btn);
-    updateFilters();
-    loadNew();
-}
-
-function selectAllSubcategories(keys, btn) {
-    const same = selectedCategories.length === keys.length &&
-        keys.every(k => selectedCategories.includes(k));
-    if (same) return;
-    selectedCategories = keys.slice();
     seenItems = [];
     markSubmenuActive(btn);
     updateFilters();
@@ -273,9 +243,6 @@ function updatePanelHead() {
         const info = (typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[selectedCategories[0]]) || {};
         t = info.label || '';
         i = info.intro || '';
-    } else if (selectedCategories.length > 1) {
-        const allBtn = document.querySelector('#submenu-buttons .all-btn.active');
-        t = (currentGroup || '') + (allBtn ? ' · ' + allBtn.textContent : '');
     } else {
         i = LABELS.homeIntro || '';
     }

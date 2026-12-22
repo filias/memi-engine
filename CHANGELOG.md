@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
+### Removed
+- The submenu's dashed "all" chip, which played every category of a group
+  together. A group is played one category at a time, the same everywhere.
+  `label_all` stays: it is what a filter with nothing picked shows ("eras:
+  all").
+
 ## [0.13.3] - 2026-12-21
 
 ### Fixed

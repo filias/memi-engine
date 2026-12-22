@@ -71,7 +71,7 @@ class MemiConfig:
     label_more: str = "know more"
     label_open_map: str = "open map"
     label_listen: str = "listen"
-    label_all: str = "all"  # submenu chip that plays every category in the group
+    label_all: str = "all"  # a filter with nothing picked: "eras: all"
     label_share: str = "share"  # shares the category being played
     label_link_copied: str = "link copied"  # where the browser can't share
     # The desktop side panel, before the answer is revealed.
