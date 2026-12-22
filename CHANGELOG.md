@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-22
+
+### Changed
+- A card's clue (the country a currency or capital belongs to) stays bright
+  once the answer is out, above the card's dimming, and is larger on desktop.
+
 ## [0.14.1] - 2026-12-22
 
 ### Changed
