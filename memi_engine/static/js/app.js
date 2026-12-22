@@ -346,7 +346,9 @@ async function loadNew() {
     hideDetails();
     stopSpeaking();
     document.getElementById('speak-btn').hidden = true;
-    document.getElementById('reveal-image').style.display = 'none';
+    const revealImage = document.getElementById('reveal-image');
+    revealImage.hidden = true;
+    revealImage.removeAttribute('src');
     const doneArt2 = document.getElementById('done-art');
     if (doneArt2) doneArt2.style.display = 'none';
     status.style.display = 'block';
@@ -692,7 +694,8 @@ function handleClick() {
         if (currentRevealImage) {
             const revealImg = document.getElementById('reveal-image');
             revealImg.src = currentRevealImage;
-            revealImg.style.display = 'block';
+            revealImg.alt = currentName;
+            revealImg.hidden = false;
         }
         revealed = true;
         prefetchNext();

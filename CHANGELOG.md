@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-22
+
+### Changed
+- A card's reveal picture (`reveal_image`, a currency's notes) shows in the
+  panel once the answer is out, at the panel's full width: under the answer
+  on desktop, under the card on phones. It was a 100px thumbnail in the
+  card's corner.
+
 ## [0.14.0] - 2026-12-22
 
 ### Removed
