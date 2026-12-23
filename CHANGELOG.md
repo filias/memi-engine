@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-23
+
+### Added
+- `image_outline` on a category draws a thin line along its pictures' own
+  edges, so a flag's white keeps apart from a white card (dark line on the
+  light themes, light line on grey and dark).
+
 ## [0.14.2] - 2026-12-22
 
 ### Changed

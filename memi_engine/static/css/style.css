@@ -174,8 +174,9 @@
     --heading: #eaeaee;
     --subtle: #9898a0;
     --card-bg: #525258;
+    --image-outline: rgba(255,255,255,0.45);
     --card-light-bg: #e0e0e4;
-    --card-shadow: rgba(0,0,0,0.4);
+    --card-shadow: rgba(0,0,0,0.6);
     --border: #606068;
     --border-hover: #888890;
     --btn-text: #a8a8b0;
@@ -202,6 +203,7 @@
     --heading: #f0ece2;
     --subtle: #9a9a9a;
     --card-bg: #2c2e3a;
+    --image-outline: rgba(255,255,255,0.45);
     --card-light-bg: #e8e8e8;
     --card-shadow: rgba(0,0,0,0.5);
     --border: #4a4a5a;
@@ -354,6 +356,12 @@ h1 a {
 
 .card.light-bg {
     background: var(--card-light-bg);
+}
+
+/* A thin line along the picture's own edges (a flag's white stripe on a
+   white card); drop-shadow follows the drawn pixels, not the padded box. */
+.card.outlined img {
+    filter: drop-shadow(0 0 0.6px var(--image-outline, rgba(0,0,0,0.6))) drop-shadow(0 0 0.6px var(--image-outline, rgba(0,0,0,0.6)));
 }
 
 .card .clue {

@@ -21,6 +21,8 @@ class CategoryProvider:
             auto-generates filter UI and URL params from this.
         single_select: If True, only one subcategory can be active at a time.
         light_bg: If True, cards use a light background (good for logos).
+        image_outline: If True, a thin line traces the picture's own edges,
+            so a white flag stays apart from a white card.
         override_name: If True, the item key is used as the display name
             instead of the Wikipedia article title.
         footers: List of footer IDs to show when this category is active.
@@ -52,6 +54,7 @@ class CategoryProvider:
     filters: dict[str, dict[str, list[str]]] = {}
     single_select: bool = False
     light_bg: bool = False
+    image_outline: bool = False
     override_name: bool = False
     footers: list[str] = []
     tag_style: str | None = None  # "plain", "scientific", or None (auto-detect)

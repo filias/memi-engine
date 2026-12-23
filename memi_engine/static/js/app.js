@@ -333,7 +333,7 @@ async function loadNew() {
     const tag = document.getElementById('tag');
 
     card.classList.remove('revealed');
-    card.classList.remove('light-bg');
+    card.classList.remove('light-bg', 'outlined');
     image.style.display = 'none';
     clue.style.display = 'none';
     clue.textContent = '';
@@ -380,6 +380,7 @@ async function loadNew() {
         image.style.display = 'block';
         reportBtn.style.display = 'inline-block';
         if (data.light_bg) card.classList.add('light-bg');
+        if (data.image_outline) card.classList.add('outlined');
         clue.style.display = 'none';
         if (data.clue) { clue.textContent = data.clue; clue.style.display = 'block'; }
         setCurrent(data);
@@ -422,6 +423,7 @@ async function loadNew() {
             image.style.display = 'block';
             reportBtn.style.display = 'inline-block';
             if (data.light_bg) card.classList.add('light-bg');
+            if (data.image_outline) card.classList.add('outlined');
             clue.style.display = 'none';
             if (data.clue) {
                 clue.textContent = data.clue;

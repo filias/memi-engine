@@ -552,6 +552,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
 
             if provider.light_bg:
                 result["light_bg"] = True
+            if provider.image_outline:
+                result["image_outline"] = True
 
             # The panel's question, when the category asks its own.
             if provider.question:
