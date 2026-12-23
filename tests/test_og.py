@@ -264,13 +264,13 @@ def test_category_page_h1_is_the_category():
     html = html_of(make_client(), "/animals")
     assert html.count("<h1") == 1
     assert "<h1>animals</h1>" in html
-    assert '<p class="site-title">memi world</p>' in html
+    assert '<p class="site-title"><a href="/">memi world</a></p>' in html
 
 
 def test_home_page_h1_is_the_game():
     html = html_of(make_client(), "/")
     assert html.count("<h1") == 1
-    assert "<h1>memi world</h1>" in html
+    assert '<h1><a href="/">memi world</a></h1>' in html
 
 
 def test_share_button_is_labelled_from_config():

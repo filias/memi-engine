@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-23
+
+### Changed
+- The game's name in the top bar links to the home page.
+
 ## [0.14.3] - 2026-12-23
 
 ### Added

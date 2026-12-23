@@ -249,7 +249,8 @@ h1, .site-title {
     color: var(--heading);
 }
 
-h1 a {
+h1 a,
+.site-title a {
     color: inherit;
     text-decoration: none;
 }

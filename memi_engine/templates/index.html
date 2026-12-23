@@ -12,11 +12,11 @@
         <div class="brand">
             {#- A category's page is about that category, so its name is the
                 page's one <h1> (in the note below the game); the game's name
-                keeps the look. #}
+                keeps the look. Either way it links home, to start over. #}
             {%- if category %}
-            <p class="site-title">{{ config.title }}</p>
+            <p class="site-title"><a href="{{ prefix }}/">{{ config.title }}</a></p>
             {%- else %}
-            <h1>{{ config.title }}</h1>
+            <h1><a href="{{ prefix }}/">{{ config.title }}</a></h1>
             {%- endif %}
             <p class="subtitle">{{ config.subtitle }}</p>
         </div>
