@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-12-27
+
+### Changed
+- A language's bare address (`/en`) redirects permanently (301) to its home
+  (`/en/`), so search engines index only `/en/` and drop `/en`.
+
 ## [0.14.4] - 2026-12-23
 
 ### Changed

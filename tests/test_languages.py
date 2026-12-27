@@ -64,9 +64,9 @@ def test_other_language_under_its_prefix(client):
     assert 'var GAME_LANG = "en"' in html
 
 
-def test_bare_language_prefix_redirects(client):
+def test_bare_language_prefix_redirects_permanently(client):
     resp = client.get("/en")
-    assert resp.status_code in (301, 302, 308)
+    assert resp.status_code == 301
     assert resp.headers["Location"].endswith("/en/")
 
 

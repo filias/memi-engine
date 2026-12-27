@@ -334,10 +334,11 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
     for code in configs:
         if code == base_lang:
             continue
-        # /en -> /en/, so the language's home has one address.
+        # /en -> /en/, so the language's home has one address. Permanent, so
+        # search engines index only /en/ and stop listing /en.
         app.add_url_rule(
             f"/{code}", f"index_{code}_bare",
-            lambda code=code: redirect(f"/{code}/"),
+            lambda code=code: redirect(f"/{code}/", 301),
         )
         app.add_url_rule(
             f"/{code}/", f"index_{code}", lambda code=code: index(code)
