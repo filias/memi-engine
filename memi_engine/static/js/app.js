@@ -157,12 +157,24 @@ function syncUrl() {
     if (typeof CATEGORY_SLUGS === 'undefined' || !window.history.replaceState) return;
     const slug = selectedCategories.length === 1 ? CATEGORY_SLUGS[selectedCategories[0]] : null;
     const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
-    const path = prefix + (slug ? '/' + encodeURIComponent(slug) : '/');
+    let path = prefix + (slug ? '/' + encodeURIComponent(slug) : '/');
+    const option = slug && filterPageSlug(selectedCategories[0]);
+    if (option) path += '/' + encodeURIComponent(option);
     if (window.location.pathname !== path || window.location.search) {
         window.history.replaceState(null, '', path);
     }
     const shareBtn = document.getElementById('share-btn');
     if (shareBtn) shareBtn.hidden = !slug;
+}
+
+// The page of the one filter option that's on (/flags/africa), if it has one:
+// exactly one option of one filter, so the address names what's being played.
+function filterPageSlug(key) {
+    const pages = (typeof FILTER_PAGES !== 'undefined' && FILTER_PAGES[key]) || {};
+    const on = Object.entries(activeFilters).filter(([, values]) => values.length > 0);
+    if (on.length !== 1 || on[0][1].length !== 1) return null;
+    const [filterName, values] = on[0];
+    return (pages[filterName] || {})[values[0]] || null;
 }
 
 // Share the category being played: the phone's share sheet where there is
@@ -278,6 +290,7 @@ function toggleFilter(filterName, value, btn) {
         btn.classList.remove('active');
     }
     updateFilterValue(filterName);
+    syncUrl();
     seenItems = [];
     // The preloaded card was picked under the old filters.
     prefetchedData = null;
@@ -736,6 +749,20 @@ function clickThroughTo(key) {
     if (parts.length > 1) {
         const leaf = document.querySelector('#submenu-buttons [data-key="' + key + '"]');
         if (leaf) leaf.click();
+    }
+}
+
+// A filter option's page (/flags/africa) opens with that option on: set
+// before the category loads, so its first card is already one of them.
+if (typeof INITIAL_FILTERS !== 'undefined' && INITIAL_FILTERS) {
+    for (const [filterName, values] of Object.entries(INITIAL_FILTERS)) {
+        activeFilters[filterName] = values.slice();
+        for (const value of values) {
+            const btn = document.querySelector('#' + CSS.escape(filterName + '-filter') +
+                ' button[data-option="' + CSS.escape(value) + '"]');
+            if (btn) btn.classList.add('active');
+        }
+        updateFilterValue(filterName);
     }
 }
 

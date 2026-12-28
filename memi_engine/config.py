@@ -146,6 +146,21 @@ class MemiConfig:
     # category_intro. Set it per language in ``languages``, like the others.
     category_descriptions: dict[str, str] = field(default_factory=dict)
 
+    # A landing page per filter option — /flags/africa, /animals/dinosaurs —
+    # for the searches that name one ("african flags quiz"). It opens the game
+    # with that option on, lists only its cards, and is in the sitemap. An
+    # option gets one when it holds at least filter_page_min cards and fewer
+    # than the whole category.
+    filter_pages: bool = True
+    filter_page_min: int = 5
+
+    # Its title and description. Placeholders: {category}, {option} (as the
+    # filter bar shows it), {count} (the option's cards), {title}, {subtitle},
+    # and in the description {site}, the site's description. Write them in
+    # the game's language (and per language in ``languages``).
+    filter_title: str = "{category}: {option} — {title}"
+    filter_description: str = "{category}: {option} ({count}). {site}"
+
     # Summary of the collapsed list of the category's items. Closed by default:
     # the names are the answers the game asks players to recall, so they are in
     # the markup for a crawler to read without being shown to a player who

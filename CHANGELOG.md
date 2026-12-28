@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.8] - 2026-12-28
+
+### Added
+- A landing page per filter option: `/flags/africa`, `/animals/dinosaurs`,
+  `/events/20th-century`, for the searches that name one. It opens the game
+  with that option on, lists only its cards, links to the category and the
+  category's other options (and the category page to them), has its own
+  title, description, canonical and three-step breadcrumb, and is in the
+  sitemap. An option gets one when it holds at least `filter_page_min` (5)
+  cards and fewer than the whole category. `filter_title` and
+  `filter_description` set the wording; `filter_pages=False` turns it off.
+- The address bar follows the filter bar: with one option of one filter on,
+  it shows that option's page, so a shared link opens the same selection.
+
 ## [0.14.7] - 2026-12-28
 
 ### Added

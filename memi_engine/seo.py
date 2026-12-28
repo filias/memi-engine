@@ -244,6 +244,60 @@ def category_meta(config, key: str, count: int = 0) -> dict[str, str]:
     }
 
 
+
+def filter_pages(providers: dict, min_items: int = 5) -> dict[str, dict[str, dict]]:
+    """The filter options that get a landing page, by category key.
+
+    ``{key: {option_slug: {"filter": name, "option": option, "items": [...]}}}``,
+    items in the category's own order. An option needs ``min_items`` cards and
+    must leave some out: one holding the whole category is the category page
+    again. Its slug is the option's (``"20th century"`` -> ``20th-century``),
+    with the filter's name in front when two of a category's filters would
+    share it.
+    """
+    pages: dict[str, dict[str, dict]] = {}
+    for key, provider in providers.items():
+        everything = list(provider.items)
+        found: dict[str, dict] = {}
+        for name, options in (provider.filters or {}).items():
+            for option, members in options.items():
+                wanted = set(members)
+                items = [i for i in everything if i in wanted]
+                if len(items) < min_items or len(items) >= len(set(everything)):
+                    continue
+                slug = slugify(option) or option
+                if slug in found:
+                    slug = f"{slugify(name) or name}-{slug}"
+                if slug in found:
+                    continue
+                found[slug] = {"filter": name, "option": option, "items": items}
+        if found:
+            pages[key] = found
+    return pages
+
+
+def filter_meta(config, key: str, option: str, count: int) -> dict:
+    """Title, description and visible intro for one filter option's page.
+
+    Not the category's own description: that one speaks of the whole category
+    ("the flags of all 197 countries"), and this page is a part of it.
+    """
+    values = {
+        "category": category_label(key, config.category_labels),
+        "option": option,
+        "title": config.title,
+        "subtitle": config.subtitle,
+        "count": str(count),
+        "site": site_description(config),
+    }
+    text = _format(config.filter_description, **values)
+    return {
+        "title": _format(config.filter_title, **values),
+        "description": shorten(text),
+        "intro": text,
+    }
+
+
 # --- Structured data (JSON-LD) ---
 #
 # What the page is, in the vocabulary search engines read: the home page is a
@@ -262,8 +316,19 @@ def home_jsonld(config, url: str) -> dict:
 
 
 def category_jsonld(
-    config, key: str, meta: dict, url: str, home_url: str, image: str | None
+    config,
+    key: str,
+    meta: dict,
+    url: str,
+    home_url: str,
+    image: str | None,
+    parent: tuple[str, str] | None = None,
 ) -> dict:
+    """A category page as a Quiz, with its breadcrumb.
+
+    ``parent`` is ``(label, url)`` of the category a filter page belongs to:
+    the breadcrumb then runs game › category › option.
+    """
     label = category_label(key, config.category_labels)
     quiz = {
         "@type": "Quiz",
@@ -279,12 +344,15 @@ def category_jsonld(
     }
     if image:
         quiz["image"] = image
+    trail = [(config.title, home_url)]
+    if parent:
+        trail.append(parent)
+    trail.append((meta.get("crumb", label), url))
     breadcrumb = {
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": config.title,
-             "item": home_url},
-            {"@type": "ListItem", "position": 2, "name": label, "item": url},
+            {"@type": "ListItem", "position": n, "name": name, "item": item}
+            for n, (name, item) in enumerate(trail, 1)
         ],
     }
     return {"@context": "https://schema.org", "@graph": [quiz, breadcrumb]}

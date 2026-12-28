@@ -153,12 +153,21 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         """Where a drawn link preview (see og.py) is served, unless turned off."""
         return _site_url() + quote(path) if config.og_previews else None
 
-    def _page(meta: dict, path: str, lang: str = "", key: str | None = None) -> dict:
+    def _page(
+        meta: dict,
+        path: str,
+        lang: str = "",
+        key: str | None = None,
+        parent: tuple[str, str] | None = None,
+        og_path: str | None = None,
+    ) -> dict:
         """Head metadata for one page: what it is, and where it really lives.
 
         ``path`` is the page's path in the game's own language; ``lang`` picks
         which language's URL is canonical. With other languages, ``alternates``
-        lists every version for hreflang. ``key`` marks a category's page.
+        lists every version for hreflang. ``key`` marks a category's page;
+        ``parent`` (the category's label and path) a filter option's page
+        within it, whose preview is the category's (``og_path``).
         """
         lang = lang or base_lang
         cfg = configs[lang]
@@ -168,8 +177,12 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         if key:
             # A category shares as its own pictures; the instance's image is
             # the fallback. The home page is the other way round.
-            og_image = _preview_url(f"/og{path}.jpg") or config.og_image
-            jsonld = seo.category_jsonld(cfg, key, meta, canonical, home, og_image)
+            og_image = _preview_url(f"/og{og_path or path}.jpg") or config.og_image
+            if parent:
+                parent = (parent[0], _site_url() + quote(_prefix(lang) + parent[1]))
+            jsonld = seo.category_jsonld(
+                cfg, key, meta, canonical, home, og_image, parent
+            )
         else:
             og_image = config.og_image or _preview_url("/og.jpg")
             jsonld = seo.home_jsonld(cfg, home) if path == "/" else None
@@ -220,10 +233,52 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             # Not "items": Jinja resolves `category.items` to dict.items.
             "names": shown,
             "hidden": len(items) - len(shown),
+            "links": _filter_links(key, lang),
         }
 
+    def _filter_pages() -> dict:
+        """seo.filter_pages over the cards the game plays (exclusions out)."""
+        if not config.filter_pages:
+            return {}
+        pages = seo.filter_pages(registry.get_all(), config.filter_page_min)
+        if not _excluded_items:
+            return pages
+        kept: dict = {}
+        for key, options in pages.items():
+            for slug, page in options.items():
+                items = [i for i in page["items"] if i not in _excluded_items]
+                if len(items) >= config.filter_page_min:
+                    kept.setdefault(key, {})[slug] = {**page, "items": items}
+        return kept
+
+    def _filter_page_slugs() -> dict:
+        slugs: dict = {}
+        for key, options in _filter_pages().items():
+            for option_slug, page in options.items():
+                by_filter = slugs.setdefault(key, {}).setdefault(page["filter"], {})
+                by_filter[page["option"]] = option_slug
+        return slugs
+
+    def _filter_links(key: str, lang: str, current: str | None = None) -> list:
+        """Links between a category's page and its options' pages."""
+        cfg = configs[lang]
+        slug = seo.canonical_slugs(registry.get_all()).get(key)
+        options = _filter_pages().get(key, {})
+        if not slug or not options:
+            return []
+        links = []
+        if current:
+            label = seo.category_label(key, cfg.category_labels)
+            links.append({"text": label, "href": f"{_prefix(lang)}/{slug}"})
+        links += [
+            {"text": page["option"], "href": f"{_prefix(lang)}/{slug}/{option}"}
+            for option, page in options.items()
+            if option != current
+        ]
+        return links
+
     def _render_index(initial_category=None, page=None, category=None,
-                      lang="", path="/"):
+                      lang="", path="/", initial_filters=None):
         lang = lang or base_lang
         cfg = configs[lang]
         top_level, subs = build_menu(cfg.category_labels)
@@ -248,6 +303,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                 for key in registry.get_all()
             },
             category=category,
+            initial_filters=initial_filters,
+            # Which filter option has a page, so the address bar can follow
+            # the filter bar: {key: {filter: {option: slug}}}.
+            filter_page_slugs=_filter_page_slugs(),
             # Real links to every category page. The menu is buttons wired to
             # JavaScript, so until now nothing on the site linked to a landing
             # page — they existed, and only the sitemap said so.
@@ -311,6 +370,46 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             f"/{canonical}",
         )
 
+    def filter_landing(slug, option, lang=""):
+        """One filter option's page, e.g. /flags/africa: the game with it on."""
+        lang = lang or base_lang
+        key = seo.category_slugs(registry.get_all()).get(slug)
+        page = _filter_pages().get(key or "", {}).get(option)
+        if page is None:
+            abort(404)
+        canonical = seo.canonical_slugs(registry.get_all()).get(key, slug)
+        path = f"/{canonical}/{option}"
+        elsewhere = _preferred_elsewhere(lang, path)
+        if elsewhere:
+            return elsewhere
+        cfg = configs[lang]
+        provider = registry.get(key)
+        items = page["items"]
+        # As the filter bar shows it: options aren't translated.
+        shown_option = page["option"]
+        label = seo.category_label(key, cfg.category_labels)
+        meta = seo.filter_meta(cfg, key, shown_option, len(items))
+        meta["crumb"] = shown_option
+        shown = items[: cfg.contents_max]
+        if lang != base_lang:
+            shown = [provider.translate(i, lang) for i in shown]
+        content = {
+            "label": f"{label}: {shown_option}",
+            "intro": meta["intro"],
+            "count": len(items),
+            "names": shown,
+            "hidden": len(items) - len(shown),
+            "links": _filter_links(key, lang, option),
+        }
+        return _render_index(
+            key,
+            _page(meta, path, lang, key, (label, f"/{canonical}"), f"/{canonical}"),
+            content,
+            lang,
+            path,
+            {page["filter"]: [page["option"]]},
+        )
+
     def about(lang=""):
         lang = lang or base_lang
         elsewhere = _preferred_elsewhere(lang, "/about")
@@ -330,6 +429,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
 
     app.add_url_rule("/", "index", index)
     app.add_url_rule("/<slug>", "category_landing", category_landing)
+    app.add_url_rule("/<slug>/<option>", "filter_landing", filter_landing)
     app.add_url_rule("/about", "about", about)
     for code in configs:
         if code == base_lang:
@@ -349,6 +449,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         app.add_url_rule(
             f"/{code}/<slug>", f"category_landing_{code}",
             lambda slug, code=code: category_landing(slug, code),
+        )
+        app.add_url_rule(
+            f"/{code}/<slug>/<option>", f"filter_landing_{code}",
+            lambda slug, option, code=code: filter_landing(slug, option, code),
         )
 
     @app.route("/robots.txt")
@@ -377,9 +481,14 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         """
         base = _site_url()
         pages = ["/", "/about"]
+        slugs = seo.canonical_slugs(registry.get_all())
+        pages += [f"/{slug}" for slug in sorted(slugs.values())]
+        # Each filter option's page, after its category's.
+        filtered = _filter_pages()
         pages += [
-            f"/{slug}"
-            for slug in sorted(seo.canonical_slugs(registry.get_all()).values())
+            f"/{slugs[key]}/{option}"
+            for key in sorted(filtered, key=lambda k: slugs[k])
+            for option in filtered[key]
         ]
         paths = [
             (_prefix(code) + page) if page != "/" else (_prefix(code) + "/")

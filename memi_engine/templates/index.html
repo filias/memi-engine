@@ -148,6 +148,15 @@
             <p>{{ category.names | join(' · ') }}{% if category.hidden %} …{% endif %}</p>
         </details>
         {%- endif %}
+        {#- The category's filter options with a page of their own
+           (/flags/africa), and from one of those the category and the rest. #}
+        {%- if category.links %}
+        <nav class="category-filters">
+            {%- for link in category.links %}
+            <a href="{{ link.href }}">{{ link.text }}</a>
+            {%- endfor %}
+        </nav>
+        {%- endif %}
     </section>
     {%- endif %}
 
@@ -183,6 +192,8 @@
     // Deep-link target: a category key when the page was opened via /<slug> or
     // ?cat=<key>, else null. app.js opens straight into it on load.
     var INITIAL_CATEGORY = {{ (initial_category or none) | tojson }};
+    var INITIAL_FILTERS = {{ (initial_filters or {}) | tojson }};
+    var FILTER_PAGES = {{ (filter_page_slugs or {}) | tojson }};
     // Each category's shareable path (/<slug>); the address bar follows the game.
     var CATEGORY_SLUGS = {{ category_slugs | tojson }};
     // The language being played when it isn't the game's own: its URLs live
