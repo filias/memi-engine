@@ -359,6 +359,54 @@ def test_intro_renders_its_pattern():
     assert "2 monuments de Portugal para nomear." in head_of(c, "/monuments")
 
 
+
+_FLAGS_TEXT = "The {count} monuments of {category}, from Belem to the Douro."
+
+
+def test_description_replaces_the_intro_on_its_page_and_in_the_panel():
+    c = make_client(
+        category_intro="{count} cartas.",
+        category_descriptions={"culture:monuments": _FLAGS_TEXT},
+    )
+    html = head_of(c, "/monuments")
+    expected = "The 2 monuments of monuments, from Belem to the Douro."
+    assert f'<p class="category-intro">{expected}</p>' in html
+    assert f'<p class="panel-intro" id="panel-intro">{expected}</p>' in html
+    assert "2 cartas." not in html
+    # The panel's text when the game moves to this category without a reload.
+    assert expected in html.split("CATEGORY_INFO")[1]
+
+
+def test_description_is_the_pages_meta_description():
+    c = make_client(category_descriptions={"culture:monuments": _FLAGS_TEXT})
+    html = head_of(c, "/monuments")
+    expected = "The 2 monuments of monuments, from Belem to the Douro."
+    assert f'<meta name="description" content="{expected}">' in html
+    assert f'"description": "{expected}"' in html  # the Quiz's JSON-LD
+
+
+def test_a_category_without_one_keeps_the_pattern():
+    c = make_client(
+        category_intro="{count} cartas.",
+        category_descriptions={"culture:monuments": _FLAGS_TEXT},
+    )
+    html = head_of(c, "/food")
+    assert '<p class="category-intro">1 cartas.</p>' in html
+    assert "Um jogo de memoria sobre Portugal." in html  # site description
+
+
+def test_description_in_another_language():
+    c = make_client(
+        html_lang="pt",
+        category_descriptions={"culture:monuments": "Os monumentos de Portugal."},
+        languages={
+            "en": {"category_descriptions": {"culture:monuments": _FLAGS_TEXT}}
+        },
+    )
+    assert "Os monumentos de Portugal." in head_of(c, "/monuments")
+    assert "from Belem to the Douro." in head_of(c, "/en/monuments")
+
+
 def test_long_categories_are_capped():
     class Many(CategoryProvider):
         key = "culture:many"

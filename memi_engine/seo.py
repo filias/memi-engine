@@ -182,10 +182,29 @@ def about_meta(config) -> dict[str, str]:
     }
 
 
-def category_intro(config, key: str, count: int) -> str:
-    """The visible line under a category page's heading, or ``""``."""
-    if not config.category_intro:
+def category_description(config, key: str, count: int) -> str:
+    """The category's own description (``category_descriptions``), or ``""``."""
+    pattern = config.category_descriptions.get(key)
+    if not pattern:
         return ""
+    return _format(
+        pattern,
+        category=category_label(key, config.category_labels),
+        title=config.title,
+        subtitle=config.subtitle,
+        count=str(count),
+    )
+
+
+def category_intro(config, key: str, count: int) -> str:
+    """The visible line under a category page's heading, or ``""``.
+
+    The category's own description where it has one, else the game's
+    ``category_intro`` pattern.
+    """
+    described = category_description(config, key, count)
+    if described or not config.category_intro:
+        return described
     return _format(
         config.category_intro,
         category=category_label(key, config.category_labels),
@@ -200,7 +219,8 @@ def category_meta(config, key: str, count: int = 0) -> dict[str, str]:
 
     ``count`` is how many items the category holds; it is not in either default
     pattern, but an instance can use ``{count}`` to say so ("monumentos — 34
-    monumentos portugueses to name").
+    monumentos portugueses to name"). A category with its own description
+    (``category_descriptions``) uses that instead of the pattern.
     """
     values = {
         "category": category_label(key, config.category_labels),
@@ -208,10 +228,14 @@ def category_meta(config, key: str, count: int = 0) -> dict[str, str]:
         "subtitle": config.subtitle,
         "count": str(count),
     }
+    # A category's own description says what this page is; the pattern
+    # mostly repeats the site's, which every category page then shares.
+    described = category_description(config, key, count)
     return {
         "title": _format(config.category_title, **values),
         "description": shorten(
-            _format(
+            described
+            or _format(
                 config.category_description,
                 description=site_description(config),
                 **values,

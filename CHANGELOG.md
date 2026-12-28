@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.7] - 2026-12-28
+
+### Added
+- `MemiConfig.category_descriptions`: a sentence or two on each category, by
+  key, with the same placeholders as `category_intro`. A category that has one
+  shows it in place of the intro on its landing page and in the side panel,
+  and uses it as the page's meta description (and the Quiz's in JSON-LD), so
+  no two category pages share a snippet. Set per language in `languages`.
+
 ## [0.14.6] - 2026-12-28
 
 ### Changed

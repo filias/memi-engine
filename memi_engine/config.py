@@ -138,6 +138,14 @@ class MemiConfig:
     # {count}, {title} and {subtitle}. Empty renders no paragraph.
     category_intro: str = ""
 
+    # What each category is, in a sentence or two, by category key:
+    # {"geography:countries:flags": "The flags of all {count} countries…"}.
+    # Where a category has one it replaces category_intro — on its landing
+    # page and in the side panel — and becomes the page's meta description,
+    # so each page says something no other page does. Same placeholders as
+    # category_intro. Set it per language in ``languages``, like the others.
+    category_descriptions: dict[str, str] = field(default_factory=dict)
+
     # Summary of the collapsed list of the category's items. Closed by default:
     # the names are the answers the game asks players to recall, so they are in
     # the markup for a crawler to read without being shown to a player who
