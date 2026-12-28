@@ -15,6 +15,12 @@ let currentItem = '';
 // waiting to be dealt: the one a /<slug>/c/<code> link opened.
 let currentShare = '';
 let currentShareCategory = '';
+// The card's picture as a file, sent with the link where the device shares
+// files: the chat then shows the picture itself, even one the server can't
+// fetch to draw the link's preview (Fandom turns servers away). Made when the
+// card is dealt, since a share has to start right from the tap.
+let currentShareFile = null;
+let shareFileToken = 0;
 let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
 let currentCats = '';
 let lettersRevealed = 0;
@@ -187,6 +193,38 @@ function filterPageSlug(key) {
 // yet revealed, and previews as its picture and question (never the answer).
 // Before any card, the page itself. The phone's share sheet where there is
 // one, else copy the link. A card, not a score: memi keeps none, on purpose.
+function prepareShareFile(src) {
+    const token = ++shareFileToken;
+    currentShareFile = null;
+    if (!src || !navigator.canShare) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';  // a host that doesn't allow it: no file
+    img.onload = () => {
+        if (token !== shareFileToken) return;
+        try {
+            // On white, as on the card (transparent flags and logos), with a
+            // margin, at most 1200 pixels across.
+            const w = img.naturalWidth || 800, h = img.naturalHeight || 600;
+            const scale = Math.min(1200 / Math.max(w, h), 3);
+            const pad = Math.round(Math.max(w, h) * scale * 0.05);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(w * scale) + 2 * pad;
+            canvas.height = Math.round(h * scale) + 2 * pad;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, pad, pad, Math.round(w * scale), Math.round(h * scale));
+            canvas.toBlob(blob => {
+                if (!blob || token !== shareFileToken) return;
+                currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
+            }, 'image/jpeg', 0.9);
+        } catch (e) {
+            // A picture the page may show but not read back: the link alone.
+        }
+    };
+    img.src = src;
+}
+
 function shareCard() {
     const btn = document.getElementById('share-btn');
     let url = window.location.origin + window.location.pathname;
@@ -199,8 +237,16 @@ function shareCard() {
         url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
     }
     if (navigator.share) {
-        const question = document.getElementById('panel-question').textContent || '';
-        navigator.share({ text: question, url: url }).catch(() => {});
+        const asked = document.getElementById('panel-question').textContent || '';
+        const question = asked.charAt(0).toUpperCase() + asked.slice(1);
+        const file = currentShareFile;
+        const withPicture = file && navigator.canShare && navigator.canShare({ files: [file] });
+        // With a picture the link goes in the text: some apps drop `url`
+        // when files come with it.
+        const data = withPicture
+            ? { files: [file], text: question + '\n' + url }
+            : { text: question, url: url };
+        navigator.share(data).catch(() => {});
         return;
     }
     if (!navigator.clipboard) return;
@@ -507,6 +553,7 @@ function setCurrent(data) {
     currentItem = data.item || data.name;
     currentShare = data.share || '';
     currentShareCategory = data.share_category || '';
+    prepareShareFile(data.image);
     const shareBtn = document.getElementById('share-btn');
     if (shareBtn && currentShare) shareBtn.hidden = false;
     pendingCard = null;  // dealt, or another card came first: once only

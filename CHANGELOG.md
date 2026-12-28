@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.11] - 2026-12-28
+
+### Changed
+- Sharing a card on a phone (or any device whose share sheet takes files)
+  sends the card's picture itself, with the question and the link as its
+  text, so the chat shows the picture to guess. This covers pictures the
+  server can't fetch to draw the link's preview (Fandom's characters turn
+  servers away), which previewed as a question mark. The picture is read in
+  the player's browser when the card is dealt, on white, at most 1200 pixels;
+  a host that doesn't allow it being read back leaves the link alone.
+
 ## [0.14.10] - 2026-12-28
 
 ### Fixed
