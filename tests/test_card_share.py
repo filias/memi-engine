@@ -82,7 +82,7 @@ def test_card_page_asks_without_answering(client):
     resp = client.get(f"/flags/c/{CHAD}")
     assert resp.status_code == 200
     html = resp.data.decode()
-    assert "<title>what is it? — flags · memi world</title>" in html
+    assert "<title>What is it? — flags · memi world</title>" in html
     assert f'var INITIAL_CARD = "{CHAD}";' in html
     assert 'var INITIAL_CATEGORY = "geography:flags";' in html
     head = html.split("</head>")[0]
@@ -108,7 +108,7 @@ def test_the_categorys_question_and_description(client):
     c = make_client(category_descriptions={"history:people": "Famous people."})
     code = seo.card_code("history:people", "Alan Turing")
     html = c.get(f"/people/c/{code}").data.decode()
-    assert "<title>who is it? — people · memi world</title>" in html
+    assert "<title>Who is it? — people · memi world</title>" in html
     assert '<meta name="description" content="Famous people.">' in html
 
 
@@ -116,7 +116,7 @@ def test_in_a_second_language():
     c = make_client(html_lang="pt", languages={"en": {}})
     code = seo.card_code("history:people", "Alan Turing")
     html = c.get(f"/en/people/c/{code}").data.decode()
-    assert "<title>who is this? — people · memi world</title>" in html
+    assert "<title>Who is this? — people · memi world</title>" in html
 
 
 def test_a_card_taken_out_opens_its_category(client):
@@ -141,16 +141,41 @@ def test_preview_image_is_drawn_from_the_card(client, monkeypatch):
     assert Image.open(io.BytesIO(resp.data)).size == (1200, 630)
 
 
-def test_a_card_whose_picture_cant_be_drawn_previews_as_its_category(
+def test_a_card_whose_picture_cant_be_drawn_previews_as_a_question_mark(
     client, monkeypatch
 ):
-    calls = []
+    # Not the category's grid (it could show the answer) nor the site's own
+    # picture: a card with a question mark, in the game's colour.
     monkeypatch.setattr(og, "_picture", lambda c, b: None)
     monkeypatch.setattr(
-        og, "preview", lambda key, cands, color, base: calls.append(key) or b"jpg"
+        og, "preview", lambda *a: pytest.fail("no category grid for a card")
     )
     resp = client.get(f"/og/c/flags/{CHAD}.jpg")
-    assert resp.status_code == 200 and calls == ["cat:geography:flags"]
+    assert resp.status_code == 200 and resp.mimetype == "image/jpeg"
+    img = Image.open(io.BytesIO(resp.data)).convert("RGB")
+    assert img.size == (1200, 630)
+    # White card, and the question mark drawn across its middle.
+    assert img.getpixel((200, 315)) == (255, 255, 255)
+    middle = [
+        img.getpixel((x, y)) for x in range(560, 640, 4) for y in range(150, 480, 6)
+    ]
+    assert any(max(p) < 200 for p in middle)
+
+
+def test_without_its_picture_the_card_is_tried_again_later(client, monkeypatch):
+    found = []
+    monkeypatch.setattr(og, "_picture", lambda c, b: found.append(1) or None)
+    client.get(f"/og/c/flags/{CHAD}.jpg")
+    client.get(f"/og/c/flags/{CHAD}.jpg")
+    assert len(found) == 1  # not every fetch, but…
+    monkeypatch.setattr(og.time, "time", lambda: 10**10)
+    client.get(f"/og/c/flags/{CHAD}.jpg")
+    assert len(found) == 2  # …again once RETRY_AFTER has passed
+
+
+def test_the_api_names_the_cards_own_category(client):
+    data = client.get("/api/random?cats=geography:flags,history:people").get_json()
+    assert data["share_category"] in ("geography:flags", "history:people")
 
 
 def test_share_button_shares_the_card(client):

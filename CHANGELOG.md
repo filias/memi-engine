@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.10] - 2026-12-28
+
+### Fixed
+- Sharing while several categories are played sends the card, not the page:
+  `/api/random` names each card's category (`share_category`) and the share
+  link is built on it. The share button shows for any dealt card.
+- A shared card whose picture can't be drawn (an SVG, or a host that refuses
+  servers, like Fandom's) previews as a question mark on the white card, not
+  as its category's grid (which could show the answer) or the site's picture.
+  It's drawn again after a while, in case the network was why.
+- A shared card's title starts with a capital: "Who is it? — actors · memi".
+
 ## [0.14.9] - 2026-12-28
 
 ### Added

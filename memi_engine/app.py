@@ -608,7 +608,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
 
     @app.route("/og/c/<slug>/<code>.jpg")
     def og_card(slug, code):
-        """A shared card's preview: its own picture, else its category's."""
+        """A shared card's preview: its own picture, else a question mark."""
         key = seo.category_slugs(registry.get_all()).get(slug)
         item = _card_item(key, code)
         if item is None or not config.og_previews:
@@ -618,8 +618,6 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             f"card:{key}:{item}", (provider.get_image, item),
             config.favicon_color, _site_url(), provider.image_outline,
         )
-        if data is None:
-            return og_category(seo.canonical_slugs(registry.get_all())[key])
         resp = Response(data, mimetype="image/jpeg")
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
@@ -742,6 +740,9 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
 
             result["item"] = item
             result["share"] = seo.card_code(category, item)
+            # Which category the card came from, for its share link: with
+            # several categories on, the page's own address isn't the card's.
+            result["share_category"] = category
             result["count"] = count
             result["total"] = total
 

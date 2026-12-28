@@ -14,6 +14,7 @@ let currentItem = '';
 // The card on screen's share code (/flags/c/<code>), and a shared card still
 // waiting to be dealt: the one a /<slug>/c/<code> link opened.
 let currentShare = '';
+let currentShareCategory = '';
 let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
 let currentCats = '';
 let lettersRevealed = 0;
@@ -168,7 +169,8 @@ function syncUrl() {
         window.history.replaceState(null, '', path);
     }
     const shareBtn = document.getElementById('share-btn');
-    if (shareBtn) shareBtn.hidden = !slug;
+    // A dealt card is shareable whatever is being played: its link names it.
+    if (shareBtn) shareBtn.hidden = !slug && !currentShare;
 }
 
 // The page of the one filter option that's on (/flags/africa), if it has one:
@@ -188,7 +190,10 @@ function filterPageSlug(key) {
 function shareCard() {
     const btn = document.getElementById('share-btn');
     let url = window.location.origin + window.location.pathname;
-    const slug = selectedCategories.length === 1 ? CATEGORY_SLUGS[selectedCategories[0]] : null;
+    // The card's own category, so the link previews the card even when
+    // several categories are being played.
+    const slug = CATEGORY_SLUGS[currentShareCategory]
+        || (selectedCategories.length === 1 ? CATEGORY_SLUGS[selectedCategories[0]] : null);
     if (currentShare && slug) {
         const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
         url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
@@ -501,6 +506,9 @@ function setCurrent(data) {
     currentAudio = data.audio || null;
     currentItem = data.item || data.name;
     currentShare = data.share || '';
+    currentShareCategory = data.share_category || '';
+    const shareBtn = document.getElementById('share-btn');
+    if (shareBtn && currentShare) shareBtn.hidden = false;
     pendingCard = null;  // dealt, or another card came first: once only
     currentCats = selectedCategories.join(',');
     updateCount(data);

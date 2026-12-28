@@ -117,12 +117,18 @@ def compose(pictures: list[Image.Image], color: str) -> bytes:
     return out.getvalue()
 
 
-def compose_card(picture: Image.Image, color: str, outline: bool = False) -> bytes:
+def compose_card(
+    picture: Image.Image | None, color: str, outline: bool = False
+) -> bytes:
     """One card's preview: its whole picture on a white card, on the game's colour.
 
     Fitted, not cropped: a flag or a portrait cut to fill the frame would lose
     the very part that is the question. ``outline`` (a category's
     ``image_outline``) draws its edge, as the card does, for white flags.
+
+    With no picture (an SVG, or a host that turns servers away) the card shows
+    a big question mark instead: still a card to guess, never the answer and
+    never the site's own picture, which says nothing about the question.
     """
     canvas = Image.new("RGB", (WIDTH, HEIGHT), color)
     inset, pad = 28, 24
@@ -130,15 +136,22 @@ def compose_card(picture: Image.Image, color: str, outline: bool = False) -> byt
     draw.rounded_rectangle(
         (inset, inset, WIDTH - inset, HEIGHT - inset), radius=28, fill="white"
     )
-    box = (WIDTH - 2 * (inset + pad), HEIGHT - 2 * (inset + pad))
-    shown = ImageOps.contain(picture, box, Image.Resampling.LANCZOS)
-    left, top = (WIDTH - shown.width) // 2, (HEIGHT - shown.height) // 2
-    canvas.paste(shown, (left, top))
-    if outline:
-        draw.rectangle(
-            (left - 1, top - 1, left + shown.width, top + shown.height),
-            outline=(170, 170, 170), width=2,
+    if picture is None:
+        font = ImageFont.load_default(size=420)
+        draw.text(
+            (WIDTH / 2, HEIGHT / 2), "?", font=font, fill=color, anchor="mm",
+            stroke_width=10, stroke_fill=color,
         )
+    else:
+        box = (WIDTH - 2 * (inset + pad), HEIGHT - 2 * (inset + pad))
+        shown = ImageOps.contain(picture, box, Image.Resampling.LANCZOS)
+        left, top = (WIDTH - shown.width) // 2, (HEIGHT - shown.height) // 2
+        canvas.paste(shown, (left, top))
+        if outline:
+            draw.rectangle(
+                (left - 1, top - 1, left + shown.width, top + shown.height),
+                outline=(170, 170, 170), width=2,
+            )
     badge = icon_image(96, color)
     canvas.paste(badge, (inset + 12, HEIGHT - inset - 12 - 96), badge)
     out = io.BytesIO()
@@ -152,16 +165,20 @@ def card_preview(
     color: str,
     base_url: str,
     outline: bool = False,
-) -> bytes | None:
-    """A shared card's preview, or None when its picture can't be drawn (SVG)."""
+) -> bytes:
+    """A shared card's preview: its picture, or a question mark without one.
+
+    The question mark is kept only for a while, then the picture is tried
+    again, in case the network was the reason.
+    """
     with _lock:
         cached = _cache.get(cache_key)
     if cached and (cached[0] is not None or time.time() - cached[1] < RETRY_AFTER):
-        return cached[0]
+        return cached[0] or compose_card(None, color)
     picture = _picture(candidate, base_url)
-    data = compose_card(picture, color, outline) if picture is not None else None
+    data = compose_card(picture, color, outline)
     with _lock:
-        _cache[cache_key] = (data, time.time())
+        _cache[cache_key] = (data if picture is not None else None, time.time())
     return data
 
 

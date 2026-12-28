@@ -307,7 +307,8 @@ def card_code(key: str, item: str) -> str:
 def card_meta(config, key: str, question: str, total: int) -> dict:
     """Title and description of a shared card's page."""
     values = {
-        "question": question,
+        # "What is it?" as a title, though the panel says "what is it?".
+        "question": question[:1].upper() + question[1:],
         "category": category_label(key, config.category_labels),
         "title": config.title,
         "subtitle": config.subtitle,
