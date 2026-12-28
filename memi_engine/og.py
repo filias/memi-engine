@@ -15,7 +15,9 @@ same way it plays.
 
 from __future__ import annotations
 
+import functools
 import io
+import os
 import random
 import threading
 import time
@@ -24,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 
 import requests
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from memi_engine import images
 
@@ -117,53 +119,206 @@ def compose(pictures: list[Image.Image], color: str) -> bytes:
     return out.getvalue()
 
 
-def compose_card(
-    picture: Image.Image | None, color: str, outline: bool = False
-) -> bytes:
-    """One card's preview: its whole picture on a white card, on the game's colour.
+# --- A shared card: the memi card (design "C4": a card dealt on a table) ---
+#
+# The card to guess lies face up on a light table, a memi card back beside it,
+# and the question is a round seal on its corner. Black, white and greys: the
+# picture is the only colour. The square picture a phone shares is drawn the
+# same way in the browser (static/js/app.js, drawShareCard), which can read
+# pictures the server can't; this is the link preview, 1200×630.
 
-    Fitted, not cropped: a flag or a portrait cut to fill the frame would lose
-    the very part that is the question. ``outline`` (a category's
-    ``image_outline``) draws its edge, as the card does, for white flags.
+TABLE = "#e2e1dd"
+INK = "#151515"
+CHARCOAL = "#222222"
+GREY = "#707070"
+WELL = "#f4f3f1"
+FONT_FILE = os.path.join(
+    os.path.dirname(__file__), "static", "fonts", "bricolage-card.ttf"
+)
+SCALE = 2  # drawn at twice the size and scaled down, for smooth edges
 
-    With no picture (an SVG, or a host that turns servers away) the card shows
-    a big question mark instead: still a card to guess, never the answer and
-    never the site's own picture, which says nothing about the question.
-    """
-    canvas = Image.new("RGB", (WIDTH, HEIGHT), color)
-    inset, pad = 28, 24
-    draw = ImageDraw.Draw(canvas)
+
+@functools.lru_cache(maxsize=32)
+def card_font(size: int) -> ImageFont.FreeTypeFont:
+    """Bricolage Grotesque, bold and a little condensed (static/fonts, OFL)."""
+    return ImageFont.truetype(FONT_FILE, size)
+
+
+def seal_lines(question: str, font_size: int, width: float) -> tuple[list[str], int]:
+    """The question in one or two balanced lines, and the size that fits ``width``."""
+    words = question.split()
+    options = [[question]]
+    for k in range(1, len(words)):
+        options.append([" ".join(words[:k]), " ".join(words[k:])])
+    size = font_size
+    while True:
+        font = card_font(size)
+        best = min(options, key=lambda ls: max(font.getlength(x) for x in ls))
+        if max(font.getlength(x) for x in best) <= width or size <= 24:
+            return best, size
+        size -= 2
+
+
+def _rgba(color: str, alpha: float = 1.0) -> tuple[int, int, int, int]:
+    color = color.lstrip("#")
+    return (*(int(color[k : k + 2], 16) for k in (0, 2, 4)), round(255 * alpha))
+
+
+def _spaced(draw, xy, text, font, fill, spacing=0.0, anchor="ls"):
+    """Text with letter-spacing, which Pillow doesn't do: a letter at a time."""
+    width = sum(font.getlength(c) for c in text) + spacing * (len(text) - 1)
+    x, y = xy
+    if anchor[0] == "r":
+        x -= width
+    elif anchor[0] == "m":
+        x -= width / 2
+    for c in text:
+        draw.text((x, y), c, font=font, fill=fill, anchor="l" + anchor[1])
+        x += font.getlength(c) + spacing
+    return width
+
+
+def _centred_glyph(draw, box, text, font, fill):
+    """``text`` centred on its own ink in ``box``, not on the line's height."""
+    left, top, right, bottom = font.getbbox(text, anchor="ls")
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    draw.text((cx - (left + right) / 2, cy - (top + bottom) / 2), text,
+              font=font, fill=fill, anchor="ls")
+
+
+def _place(canvas, layer, left, top, angle, shadow=None):
+    """Paste ``layer`` turned ``angle`` degrees clockwise about its centre, as
+    CSS would place a box at ``left``, ``top`` with ``rotate(angle)``.
+    ``shadow`` is (offset down, blur, opacity)."""
+    cx, cy = left + layer.width / 2, top + layer.height / 2
+    turned = layer.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
+    x, y = round(cx - turned.width / 2), round(cy - turned.height / 2)
+    if shadow:
+        dy, blur, alpha = shadow
+        pad = blur * 3
+        shade = Image.new("RGBA", (turned.width + 2 * pad, turned.height + 2 * pad))
+        mask = turned.getchannel("A").point(lambda a: round(a * alpha))
+        shade.paste((0, 0, 0, 255), (pad, pad), mask)
+        shade = shade.filter(ImageFilter.GaussianBlur(blur / 2))
+        canvas.alpha_composite(shade, (x - pad, y - pad + dy))
+    canvas.alpha_composite(turned, (x, y))
+
+
+def _card_back(w, h, radius, inset, m_size):
+    s = SCALE
+    layer = Image.new("RGBA", (w * s, h * s))
+    draw = ImageDraw.Draw(layer)
     draw.rounded_rectangle(
-        (inset, inset, WIDTH - inset, HEIGHT - inset), radius=28, fill="white"
+        (0, 0, w * s - 1, h * s - 1), radius=radius * s, fill=CHARCOAL
     )
+    draw.rounded_rectangle(
+        (inset * s, inset * s, (w - inset) * s, (h - inset) * s),
+        radius=(radius - inset // 2) * s, outline=_rgba("#fbf9f4", 0.45), width=2 * s,
+    )
+    _centred_glyph(draw, (0, 0, w * s, h * s), "m", card_font(m_size * s),
+                   _rgba("#fbf9f4", 0.4))
+    return layer
+
+
+def _badge(draw, x, y, size, s=SCALE):
+    draw.rounded_rectangle((x * s, y * s, (x + size) * s, (y + size) * s),
+                           radius=size * s // 4, fill=CHARCOAL)
+    _centred_glyph(draw, (x * s, y * s, (x + size) * s, (y + size) * s), "m",
+                   card_font(round(size * 0.72) * s), "white")
+
+
+def _well(layer, box, radius, pad, picture, outline):
+    """The picture, whole, on a light well; a question mark without one."""
+    s = SCALE
+    draw = ImageDraw.Draw(layer)
+    x0, y0, x1, y1 = (v * s for v in box)
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=radius * s, fill=WELL)
+    inner = (x1 - x0 - 2 * pad * s, y1 - y0 - 2 * pad * s)
     if picture is None:
-        font = ImageFont.load_default(size=420)
-        draw.text(
-            (WIDTH / 2, HEIGHT / 2), "?", font=font, fill=color, anchor="mm",
-            stroke_width=10, stroke_fill=color,
-        )
-    else:
-        box = (WIDTH - 2 * (inset + pad), HEIGHT - 2 * (inset + pad))
-        shown = ImageOps.contain(picture, box, Image.Resampling.LANCZOS)
-        left, top = (WIDTH - shown.width) // 2, (HEIGHT - shown.height) // 2
-        canvas.paste(shown, (left, top))
-        if outline:
-            draw.rectangle(
-                (left - 1, top - 1, left + shown.width, top + shown.height),
-                outline=(170, 170, 170), width=2,
-            )
-    badge = icon_image(96, color)
-    canvas.paste(badge, (inset + 12, HEIGHT - inset - 12 - 96), badge)
+        font = card_font(round(inner[1] * 0.6))
+        _centred_glyph(draw, (x0, y0, x1, y1), "?", font, CHARCOAL)
+        return
+    shown = ImageOps.contain(picture, inner, Image.Resampling.LANCZOS)
+    left = x0 + (x1 - x0 - shown.width) // 2
+    top = y0 + (y1 - y0 - shown.height) // 2
+    layer.paste(shown, (left, top))
+    if outline:  # a white flag's edge, as the game draws it
+        draw.rectangle((left - s, top - s, left + shown.width, top + shown.height),
+                       outline=(200, 200, 200, 255), width=2 * s)
+
+
+def _seal(canvas, left, top, diameter, angle, question, font_size):
+    """The question on a round seal. A circle looks the same turned, so only
+    its words are: a thin ring turned by resampling would come out wobbly."""
+    s = SCALE
+    d = diameter * s
+    disk = Image.new("RGBA", (d, d))
+    draw = ImageDraw.Draw(disk)
+    draw.ellipse((0, 0, d - 1, d - 1), fill="white")
+    ring = 14 * s
+    draw.ellipse((ring, ring, d - ring, d - ring), outline=CHARCOAL, width=2 * s)
+    _place(canvas, disk, left, top, 0, (12 * s, 30 * s, 0.16))
+    words = Image.new("RGBA", (d, d))
+    draw = ImageDraw.Draw(words)
+    lines, size = seal_lines(question, font_size * s, d * 0.72)
+    font = card_font(size)
+    step = size * 0.9
+    ascent = font.getbbox("h", anchor="ls")[1]  # negative: above the baseline
+    block = step * (len(lines) - 1) - ascent
+    y = (d - block) / 2 - ascent
+    for line in lines:
+        _spaced(draw, (d / 2, y), line, font, INK, spacing=-2 * s, anchor="ms")
+        y += step
+    _place(canvas, words, left, top, angle)
+
+
+def compose_card(
+    picture: Image.Image | None,
+    question: str,
+    category: str,
+    title: str,
+    outline: bool = False,
+) -> bytes:
+    """A shared card's link preview: the memi card dealt on the table.
+
+    Its picture whole (a flag or a portrait cut to fill the frame would lose
+    the very part that is the question); with none (an SVG, or a host that
+    turns servers away), a question mark in its place. ``outline`` (the
+    category's ``image_outline``) draws the picture's edge, for white flags.
+    """
+    s = SCALE
+    canvas = Image.new("RGBA", (WIDTH * s, HEIGHT * s), TABLE)
+    _place(canvas, _card_back(720, 490, 34, 20, 150), 110 * s, 70 * s, 6,
+           (12 * s, 34 * s, 0.14))
+    front = Image.new("RGBA", (720 * s, 490 * s))
+    draw = ImageDraw.Draw(front)
+    draw.rounded_rectangle(
+        (0, 0, 720 * s - 1, 490 * s - 1), radius=34 * s, fill="white"
+    )
+    _badge(draw, 24, 24, 52)
+    _well(front, (94, 24, 696, 466), 18, 20, picture, outline)
+    _place(canvas, front, 60 * s, 75 * s, -3, (18 * s, 50 * s, 0.18))
+    _seal(canvas, 820 * s, 70 * s, 300, 6, question, 76)
+    draw = ImageDraw.Draw(canvas)
+    right, bottom = (WIDTH - 50) * s, (HEIGHT - 50) * s
+    _spaced(draw, (right, bottom), category.upper(), card_font(22 * s), GREY,
+            spacing=3 * s, anchor="rs")
+    _spaced(draw, (right, bottom - 40 * s), title, card_font(34 * s), INK,
+            spacing=3 * s, anchor="rs")
     out = io.BytesIO()
-    canvas.save(out, "JPEG", quality=85, optimize=True)
+    canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS).save(
+        out, "JPEG", quality=88, optimize=True
+    )
     return out.getvalue()
 
 
 def card_preview(
     cache_key: str,
     candidate: Candidate,
-    color: str,
     base_url: str,
+    question: str,
+    category: str,
+    title: str,
     outline: bool = False,
 ) -> bytes:
     """A shared card's preview: its picture, or a question mark without one.
@@ -174,9 +329,9 @@ def card_preview(
     with _lock:
         cached = _cache.get(cache_key)
     if cached and (cached[0] is not None or time.time() - cached[1] < RETRY_AFTER):
-        return cached[0] or compose_card(None, color)
+        return cached[0] or compose_card(None, question, category, title)
     picture = _picture(candidate, base_url)
-    data = compose_card(picture, color, outline)
+    data = compose_card(picture, question, category, title, outline)
     with _lock:
         _cache[cache_key] = (data if picture is not None else None, time.time())
     return data

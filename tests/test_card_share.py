@@ -145,7 +145,7 @@ def test_a_card_whose_picture_cant_be_drawn_previews_as_a_question_mark(
     client, monkeypatch
 ):
     # Not the category's grid (it could show the answer) nor the site's own
-    # picture: a card with a question mark, in the game's colour.
+    # picture: the memi card, a question mark where its picture would be.
     monkeypatch.setattr(og, "_picture", lambda c, b: None)
     monkeypatch.setattr(
         og, "preview", lambda *a: pytest.fail("no category grid for a card")
@@ -154,12 +154,43 @@ def test_a_card_whose_picture_cant_be_drawn_previews_as_a_question_mark(
     assert resp.status_code == 200 and resp.mimetype == "image/jpeg"
     img = Image.open(io.BytesIO(resp.data)).convert("RGB")
     assert img.size == (1200, 630)
-    # White card, and the question mark drawn across its middle.
-    assert img.getpixel((200, 315)) == (255, 255, 255)
-    middle = [
-        img.getpixel((x, y)) for x in range(560, 640, 4) for y in range(150, 480, 6)
+    # The table, and the question mark drawn in the card's well.
+    assert all(abs(a - b) < 6 for a, b in zip(img.getpixel((6, 6)), (226, 225, 221)))
+    well = [
+        img.getpixel((x, y)) for x in range(400, 520, 4) for y in range(220, 420, 6)
     ]
-    assert any(max(p) < 200 for p in middle)
+    assert any(max(p) < 80 for p in well)
+
+
+def test_the_preview_asks_in_the_pages_language(monkeypatch):
+    c = make_client(html_lang="pt", languages={"en": {}})
+    code = seo.card_code("history:people", "Alan Turing")
+    html = c.get(f"/en/people/c/{code}").data.decode()
+    assert f"/og/c/people/{code}.jpg?l=en" in html
+    asked = []
+    monkeypatch.setattr(og, "_picture", lambda c, b: None)
+    def compose(picture, question, category, title, outline=False):
+        asked.append(question)
+        return b"jpg"
+
+    monkeypatch.setattr(og, "compose_card", compose)
+    c.get(f"/og/c/people/{code}.jpg?l=en")
+    c.get(f"/og/c/people/{code}.jpg")
+    assert asked == ["who is this?", "who is it?"]
+
+
+def test_the_seal_breaks_the_question_into_balanced_lines():
+    lines, size = og.seal_lines("who is it?", 76, 216)
+    assert lines == ["who", "is it?"] and size == 76
+    lines, size = og.seal_lines("ce monument este acesta?", 76, 216)
+    assert len(lines) == 2 and size < 76
+    assert max(og.card_font(size).getlength(x) for x in lines) <= 216
+
+
+def test_the_card_font_ships_with_the_engine():
+    font = og.card_font(40)
+    assert "Bricolage" in font.getname()[0]
+    assert font.getlength("šťžăîșț") > 0
 
 
 def test_without_its_picture_the_card_is_tried_again_later(client, monkeypatch):

@@ -193,34 +193,201 @@ function filterPageSlug(key) {
 // yet revealed, and previews as its picture and question (never the answer).
 // Before any card, the page itself. The phone's share sheet where there is
 // one, else copy the link. A card, not a score: memi keeps none, on purpose.
-function prepareShareFile(src) {
+// --- The memi card a phone shares ---
+//
+// Design "C4": the card to guess dealt face up on a light table, a memi card
+// back beside it, the question on a round seal. Drawn here, in the player's
+// browser, because it can read pictures the server can't (Fandom turns
+// servers away); og.py draws the same card as the link's preview, wide.
+const CARD = {
+    table: '#e2e1dd', ink: '#151515', charcoal: '#222222', grey: '#707070',
+    well: '#f4f3f1', ivory: 'rgba(251,249,244,', size: 1080,
+};
+let cardFont = null;
+
+function loadCardFont() {
+    // Bricolage Grotesque, bold and a little condensed (static/fonts, OFL).
+    if (!cardFont) {
+        cardFont = typeof FontFace === 'undefined' ? Promise.resolve() :
+            new FontFace('memi card', 'url(/static/fonts/bricolage-card.woff2)').load()
+                .then(face => { document.fonts.add(face); }, () => {});
+    }
+    return cardFont;
+}
+
+function cardFontOf(size) {
+    return '700 ' + size + 'px "memi card", system-ui, sans-serif';
+}
+
+function roundedPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+// Letter-spacing a letter at a time: not every browser has ctx.letterSpacing.
+function spacedText(ctx, text, x, y, spacing, align) {
+    const chars = Array.from(text);
+    const widths = chars.map(c => ctx.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1);
+    let left = align === 'right' ? x - total : align === 'center' ? x - total / 2 : x;
+    ctx.textAlign = 'left';
+    chars.forEach((c, k) => { ctx.fillText(c, left, y); left += widths[k] + spacing; });
+}
+
+// A glyph centred on its own ink, not on the line's height.
+function centredGlyph(ctx, text, cx, cy) {
+    const m = ctx.measureText(text);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(text,
+        cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2,
+        cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+}
+
+// A box at left, top turned angle degrees about its centre, as CSS would.
+function turned(ctx, left, top, w, h, angle, draw) {
+    ctx.save();
+    ctx.translate(left + w / 2, top + h / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.translate(-w / 2, -h / 2);
+    draw();
+    ctx.restore();
+}
+
+function withShadow(ctx, dy, blur, alpha, fill) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,' + alpha + ')';
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetY = dy;
+    fill();
+    ctx.restore();
+}
+
+// The question in one or two balanced lines, at the size that fits.
+function sealLines(ctx, question, size, width) {
+    const words = question.split(/\s+/).filter(Boolean);
+    const options = [[question]];
+    for (let k = 1; k < words.length; k++) {
+        options.push([words.slice(0, k).join(' '), words.slice(k).join(' ')]);
+    }
+    for (;;) {
+        ctx.font = cardFontOf(size);
+        const widest = ls => Math.max(...ls.map(l => ctx.measureText(l).width));
+        const best = options.reduce((a, b) => (widest(b) < widest(a) ? b : a));
+        if (widest(best) <= width || size <= 24) return { lines: best, size: size };
+        size -= 2;
+    }
+}
+
+function drawShareCard(img, card) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = CARD.size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = CARD.table;
+    ctx.fillRect(0, 0, CARD.size, CARD.size);
+    // The memi card back.
+    turned(ctx, 250, 90, 620, 840, 9, () => {
+        withShadow(ctx, 12, 34, 0.14, () => {
+            ctx.fillStyle = CARD.charcoal;
+            roundedPath(ctx, 0, 0, 620, 840, 40);
+            ctx.fill();
+        });
+        ctx.strokeStyle = CARD.ivory + '0.45)';
+        ctx.lineWidth = 2;
+        roundedPath(ctx, 24, 24, 572, 792, 24);
+        ctx.stroke();
+        ctx.fillStyle = CARD.ivory + '0.4)';
+        ctx.font = cardFontOf(200);
+        centredGlyph(ctx, 'm', 310, 420);
+    });
+    // The card to guess: badge, category, and its picture, whole.
+    turned(ctx, 170, 110, 620, 840, -4, () => {
+        withShadow(ctx, 18, 50, 0.18, () => {
+            ctx.fillStyle = '#ffffff';
+            roundedPath(ctx, 0, 0, 620, 840, 40);
+            ctx.fill();
+        });
+        ctx.fillStyle = CARD.charcoal;
+        roundedPath(ctx, 30, 30, 60, 60, 15);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = cardFontOf(44);
+        centredGlyph(ctx, 'm', 60, 60);
+        ctx.fillStyle = CARD.charcoal;
+        // A long category name shrinks rather than run under the seal.
+        const label = card.category.toUpperCase();
+        let labelSize = 26;
+        ctx.font = cardFontOf(labelSize);
+        while (labelSize > 14 && ctx.measureText(label).width + 4 * label.length > 440) {
+            ctx.font = cardFontOf(--labelSize);
+        }
+        const capital = ctx.measureText('P').actualBoundingBoxAscent;
+        spacedText(ctx, label, 108, 60 + capital / 2, 4, 'left');
+        ctx.fillStyle = CARD.well;
+        roundedPath(ctx, 30, 110, 560, 700, 20);
+        ctx.fill();
+        const w = img.naturalWidth || 800, h = img.naturalHeight || 600;
+        const scale = Math.min(512 / w, 652 / h);
+        const dw = w * scale, dh = h * scale;
+        const dx = 54 + (512 - dw) / 2, dy = 134 + (652 - dh) / 2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+        if (card.outline) {  // a white flag's edge, as the game draws it
+            ctx.strokeStyle = '#c8c8c8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(dx - 1, dy - 1, dw + 2, dh + 2);
+        }
+    });
+    // The question, on a round seal.
+    withShadow(ctx, 12, 30, 0.16, () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(850, 210, 160, 0, 2 * Math.PI);
+        ctx.fill();
+    });
+    ctx.strokeStyle = CARD.charcoal;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(850, 210, 145, 0, 2 * Math.PI);
+    ctx.stroke();
+    turned(ctx, 690, 50, 320, 320, 6, () => {
+        const fit = sealLines(ctx, card.question, 82, 230);
+        ctx.font = cardFontOf(fit.size);
+        ctx.fillStyle = CARD.ink;
+        const step = fit.size * 0.9;
+        const ascent = ctx.measureText('h').actualBoundingBoxAscent;
+        let y = (320 - (step * (fit.lines.length - 1) + ascent)) / 2 + ascent;
+        fit.lines.forEach(line => { spacedText(ctx, line, 160, y, -2, 'center'); y += step; });
+    });
+    // The game's name.
+    ctx.fillStyle = CARD.ink;
+    ctx.font = cardFontOf(38);
+    spacedText(ctx, card.title, CARD.size - 56, CARD.size - 50, 3, 'right');
+    return canvas;
+}
+
+function prepareShareFile(src, card) {
     const token = ++shareFileToken;
     currentShareFile = null;
     if (!src || !navigator.canShare) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';  // a host that doesn't allow it: no file
     img.onload = () => {
-        if (token !== shareFileToken) return;
-        try {
-            // On white, as on the card (transparent flags and logos), with a
-            // margin, at most 1200 pixels across.
-            const w = img.naturalWidth || 800, h = img.naturalHeight || 600;
-            const scale = Math.min(1200 / Math.max(w, h), 3);
-            const pad = Math.round(Math.max(w, h) * scale * 0.05);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(w * scale) + 2 * pad;
-            canvas.height = Math.round(h * scale) + 2 * pad;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, pad, pad, Math.round(w * scale), Math.round(h * scale));
-            canvas.toBlob(blob => {
-                if (!blob || token !== shareFileToken) return;
-                currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
-            }, 'image/jpeg', 0.9);
-        } catch (e) {
-            // A picture the page may show but not read back: the link alone.
-        }
+        loadCardFont().then(() => {
+            if (token !== shareFileToken) return;
+            try {
+                drawShareCard(img, card).toBlob(blob => {
+                    if (!blob || token !== shareFileToken) return;
+                    currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
+                }, 'image/jpeg', 0.9);
+            } catch (e) {
+                // A picture the page may show but not read back: the link alone.
+            }
+        });
     };
     img.src = src;
 }
@@ -553,7 +720,12 @@ function setCurrent(data) {
     currentItem = data.item || data.name;
     currentShare = data.share || '';
     currentShareCategory = data.share_category || '';
-    prepareShareFile(data.image);
+    prepareShareFile(data.image, {
+        question: data.question || LABELS.whatIsIt,
+        category: ((typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[currentShareCategory]) || {}).label || '',
+        title: LABELS.title || '',
+        outline: !!data.image_outline,
+    });
     const shareBtn = document.getElementById('share-btn');
     if (shareBtn && currentShare) shareBtn.hidden = false;
     pendingCard = null;  // dealt, or another card came first: once only

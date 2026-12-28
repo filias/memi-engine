@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
+### Changed
+- A shared card is a memi card: the card to guess dealt face up on a light
+  table, a memi card back beside it, its question on a round seal, the
+  category on the card and the game's name in the corner. Black, white and
+  greys, so the picture is the only colour. The phone's share sends it square
+  (1080, drawn in the browser, which can read pictures the server can't);
+  the link's preview is the same card, wide (1200×630, drawn by the server),
+  with a question mark in the card where its picture can't be fetched.
+- Its text is Bricolage Grotesque, bold and a little condensed, shipped in
+  `static/fonts` (SIL Open Font License, `OFL-bricolage.txt`).
+- A card page in a second language asks in that language on its preview
+  (`/og/c/<slug>/<code>.jpg?l=<lang>`).
+
 ## [0.14.11] - 2026-12-28
 
 ### Changed

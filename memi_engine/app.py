@@ -424,6 +424,14 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             {page["filter"]: [page["option"]]},
         )
 
+    def _card_question(key: str, lang: str) -> str:
+        """A category's question ("who is it?") in one of the game's languages."""
+        provider = registry.get(key)
+        question = provider.question or configs[lang].label_what_is_it
+        if provider.question and lang != base_lang:
+            question = provider.translate(provider.question, lang)
+        return question
+
     def card_landing(slug, code, lang=""):
         """A shared card, /flags/c/3f9a2b1c: that card first, then the category.
 
@@ -441,15 +449,16 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         if elsewhere:
             return elsewhere
         cfg = configs[lang]
-        provider = registry.get(key)
-        question = provider.question or cfg.label_what_is_it
-        if provider.question and lang != base_lang:
-            question = provider.translate(provider.question, lang)
+        question = _card_question(key, lang)
         meta = seo.card_meta(cfg, key, question, len(_category_items(key)))
         page = _page(meta, path, lang)
-        # Its own picture as the preview; kept out of search results, where a
-        # page per card would be thousands of near-empty pages.
-        page["og_image"] = _preview_url(f"/og/c/{canonical}/{code}.jpg") or (
+        # Its own picture as the preview, the question in the page's
+        # language; kept out of search results, where a page per card would
+        # be thousands of near-empty pages.
+        drawn_card = _preview_url(f"/og/c/{canonical}/{code}.jpg")
+        if drawn_card and lang != base_lang:
+            drawn_card += f"?l={lang}"
+        page["og_image"] = drawn_card or (
             _preview_url(f"/og/{canonical}.jpg") or config.og_image
         )
         drawn = page["og_image"] != config.og_image
@@ -614,9 +623,13 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         if item is None or not config.og_previews:
             abort(404)
         provider = registry.get(key)
+        lang = request.args.get("l", "")
+        lang = lang if lang in configs else base_lang
+        cfg = configs[lang]
         data = og.card_preview(
-            f"card:{key}:{item}", (provider.get_image, item),
-            config.favicon_color, _site_url(), provider.image_outline,
+            f"card:{lang}:{key}:{item}", (provider.get_image, item), _site_url(),
+            _card_question(key, lang), seo.category_label(key, cfg.category_labels),
+            cfg.title, provider.image_outline,
         )
         resp = Response(data, mimetype="image/jpeg")
         resp.headers["Cache-Control"] = "public, max-age=86400"
