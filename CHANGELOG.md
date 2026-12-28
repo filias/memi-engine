@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.6] - 2026-12-28
+
+### Changed
+- The details panel describes a minor character (or anything else) whose
+  Wikipedia title redirects into a list page with their own entry there —
+  "Lobot is Lando Calrissian's cyborg aide…", "Cornelius Fudge – Minister for
+  Magic…" — rather than the list's opening ("This is a list of…"). When the
+  page has no entry that clearly names them, the panel keeps the page's
+  opening as before.
+
 ## [0.14.5] - 2026-12-27
 
 ### Changed

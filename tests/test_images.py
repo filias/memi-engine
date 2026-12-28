@@ -39,11 +39,13 @@ def reset_state():
     images._cache.clear()
     images._article_cache.clear()
     images._langlink_cache.clear()
+    images._page_text_cache.clear()
     saved = images._WIKIPEDIA_LANG
     yield
     images._cache.clear()
     images._article_cache.clear()
     images._langlink_cache.clear()
+    images._page_text_cache.clear()
     images.set_wikipedia_lang(saved)
 
 
@@ -163,6 +165,103 @@ def test_article_successes_are_cached(monkeypatch):
     images.get_wikipedia_article("Wawel Castle", "en")
     images.get_wikipedia_article("Wawel Castle", "en")
     assert len(calls) == 2  # one Wikipedia + one Wikidata request, once
+
+
+
+_LIST = """This is a list of notable characters.
+
+
+== Main characters ==
+
+
+=== Luke Skywalker ===
+Luke is a Jedi.
+
+
+=== Lobot ===
+Lobot is Lando's cyborg aide on Bespin.
+He is played by John Hollis.
+
+
+== By surname ==
+Andromeda Tonks – Sister to Bellatrix, mother to Nymphadora Tonks.
+Nymphadora Tonks – A Metamorphmagus and Auror.
+Ted Tonks – A Muggle-born wizard.
+Cuthbert Binns – The History of Magic professor, a ghost.
+Jon Favreau as Pre Vizsla – The leader of Death Watch.
+
+
+== Goblins ==
+Azog, who killed Thror in Moria.
+The Great Goblin, whose kingdom lies under the Misty Mountains.
+
+
+== Sundering ==
+The Valar summoned the Elves to Valinor.
+"""
+
+
+@pytest.mark.parametrize(
+    "name, fragment, start",
+    [
+        ("Lobot", "Lobot", "Lobot is Lando's"),  # its own section
+        ("Nymphadora Tonks", "Nymphadora Tonks", "Nymphadora Tonks – A Meta"),
+        ("Professor Binns", "Cuthbert Binns", "Cuthbert Binns"),  # one Binns
+        ("Pre Vizsla", "Characters", "Pre Vizsla – The leader"),  # no actor
+        ("Great Goblin", "Goblins", "The Great Goblin, whose"),  # not Azog
+        ("Finn (Star Wars)", "Finn", None),  # nothing about him
+        ("Círdan", "Sundering", None),  # a section about something else
+        ("Professor Tonks", "Tonks", None),  # three Tonkses: no guessing
+    ],
+)
+def test_find_entry_picks_the_characters_own_paragraph(name, fragment, start):
+    entry = images.find_entry(_LIST, name, fragment)
+    if start is None:
+        assert entry is None
+    else:
+        assert entry.startswith(start)
+
+
+def test_article_redirected_to_a_list_reads_the_characters_entry(monkeypatch):
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(kwargs["params"])
+        if "wikidata" in url:
+            return FakeResponse({"claims": {}})
+        if kwargs["params"].get("exintro"):
+            page = {"title": "List of characters", "extract": "This is a list."}
+            redirects = [
+                {"from": "Lobot", "to": "List of characters", "tofragment": "Lobot"}
+            ]
+            query = {"pages": {"1": page}, "redirects": redirects}
+            return FakeResponse({"query": query})
+        page = {"title": "List of characters", "extract": _LIST}
+        return FakeResponse({"query": {"pages": {"1": page}}})
+
+    monkeypatch.setattr(images.requests, "get", fake_get)
+    article = images.get_wikipedia_article("Lobot", "en")
+    assert article["intro"] == "Lobot is Lando's cyborg aide on Bespin."
+    assert calls[1]["titles"] == "List of characters"
+    # The list page is fetched once for every character redirected to it.
+    images._article_cache.clear()
+    images.get_wikipedia_article("Lobot", "en")
+    assert sum(1 for c in calls if c.get("exsectionformat")) == 1
+
+
+def test_article_redirected_to_an_unhelpful_section_keeps_the_opening(monkeypatch):
+    def fake_get(url, **kwargs):
+        if kwargs["params"].get("exintro"):
+            page = {"title": "Elves", "extract": "Elves are a people."}
+            redirects = [{"from": "Círdan", "to": "Elves", "tofragment": "Sundering"}]
+            query = {"pages": {"1": page}, "redirects": redirects}
+            return FakeResponse({"query": query})
+        page = {"title": "Elves", "extract": _LIST}
+        return FakeResponse({"query": {"pages": {"1": page}}})
+
+    monkeypatch.setattr(images.requests, "get", fake_get)
+    article = images.get_wikipedia_article("Círdan", "en")
+    assert article["intro"] == "Elves are a people."
 
 
 def test_intro_drops_pronunciation_asides():

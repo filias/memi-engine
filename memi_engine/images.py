@@ -254,9 +254,22 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
             timeout=5,
         )
         resp.raise_for_status()
-        page = next(iter(resp.json()["query"]["pages"].values()))
+        query = resp.json()["query"]
+        page = next(iter(query["pages"].values()))
         if "missing" in page:
             return None
+        intro = wikipedia_intro(page.get("extract", ""))
+        # A minor character's title often redirects to a section of a list
+        # page ("Lobot" -> "List of Star Wars characters#Lobot"): the list's
+        # own opening says nothing about them, their entry there does.
+        redirects = query.get("redirects") or []
+        fragment = redirects[-1].get("tofragment") if redirects else None
+        if fragment:
+            entry = _redirect_entry(
+                page.get("title", title), lang, redirects[0]["from"], fragment
+            )
+            if entry:
+                intro = wikipedia_intro(entry)
         qid = page.get("pageprops", {}).get("wikibase_item")
         coords = None
         if qid:
@@ -278,11 +291,120 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
                 coords = (value["latitude"], value["longitude"])
     except Exception:
         return None
-    article = {"intro": wikipedia_intro(page.get("extract", "")), "coords": coords}
+    article = {"intro": intro, "coords": coords}
     if len(_article_cache) >= _ARTICLE_CACHE_MAX:
         _article_cache.clear()
     _article_cache[key] = article
     return article
+
+
+
+# Whole-page extracts of the list pages minor characters redirect to: many
+# characters share one page, so it is fetched once. Successes only.
+_page_text_cache: dict = {}
+_PAGE_TEXT_CACHE_MAX = 64
+
+_HEADING = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$")
+
+
+def _redirect_entry(page_title: str, lang: str, name: str, fragment: str):
+    """The paragraph about ``name`` on the page a redirect sent it to, or ``None``."""
+    key = (page_title, lang)
+    text = _page_text_cache.get(key)
+    if text is None:
+        try:
+            resp = requests.get(
+                f"https://{lang}.wikipedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "format": "json",
+                    "prop": "extracts",
+                    "explaintext": 1,
+                    "exsectionformat": "wiki",
+                    "titles": page_title,
+                },
+                headers=HEADERS,
+                timeout=5,
+            )
+            resp.raise_for_status()
+            page = next(iter(resp.json()["query"]["pages"].values()))
+            text = page.get("extract") or ""
+        except Exception:
+            return None
+        if len(_page_text_cache) >= _PAGE_TEXT_CACHE_MAX:
+            _page_text_cache.clear()
+        _page_text_cache[key] = text
+    return find_entry(text, name, fragment)
+
+
+def _plain(text: str) -> str:
+    """``"Finn (Star Wars)"`` -> ``"finn"``: casefolded, minus disambiguation."""
+    return " ".join(re.sub(r"\([^)]*\)", " ", text).split()).casefold()
+
+
+def find_entry(extract: str, name: str, fragment: str) -> str | None:
+    """The paragraph about ``name`` in a page's plain-text extract, or ``None``.
+
+    ``extract`` keeps its ``== headings ==`` (``exsectionformat=wiki``);
+    ``fragment`` is the section the redirect points at. Looks, in order, for:
+
+    - the section headed ``fragment``, when the heading names the character
+      (``=== Lobot ===``) or the section holds their entry;
+    - an entry anywhere that starts with the name — a paragraph beginning
+      "Cornelius Fudge – Minister for Magic…", "Lobot is…" or "The Great
+      Goblin, whose…";
+    - an entry for the name's last word ("Professor Binns" -> "Cuthbert Binns
+      – …"), but only when exactly one entry has it: "Tonks" could be several.
+
+    A section that is about something else ("Sundering", "Characters") is no
+    answer on its own: better the page's opening than a wrong paragraph.
+    """
+    target = _plain(name)
+    if not target:
+        return None
+    words = target.split()
+    surname = words[-1] if len(words) > 1 and len(words[-1]) >= 4 else None
+
+    sections: list[tuple[str, list[str]]] = [("", [])]
+    for line in extract.split("\n"):
+        heading = _HEADING.match(line.strip())
+        if heading:
+            sections.append((heading.group(2), []))
+        elif line.strip():
+            sections[-1][1].append(line.strip())
+
+    def names(para: str, who: str) -> bool:
+        head = para.split(" – ", 1)[0] if " – " in para[:120] else None
+        if head is not None and re.search(rf"\b{re.escape(who)}\b", _plain(head)):
+            return True
+        return re.match(rf"(the )?{re.escape(who)}\b", _plain(para)) is not None
+
+    def tidy(para: str) -> str:
+        # A cast list's "Jon Favreau as Pre Vizsla – …": the character only.
+        head, dash, rest = para.partition(" – ")
+        if dash and " as " in head:
+            return head.split(" as ", 1)[1] + dash + rest
+        return para
+
+    wanted = _plain(fragment)
+    for heading, paras in sections:
+        if not paras or _plain(heading) != wanted:
+            continue
+        for para in paras:
+            if names(para, target):
+                return tidy(para)
+        if target in wanted or wanted in target:
+            return tidy(paras[0])
+
+    every = [para for _, paras in sections[1:] for para in paras]
+    for para in every:
+        if names(para, target):
+            return tidy(para)
+    if surname:
+        found = [para for para in every if names(para, surname)]
+        if len(found) == 1:
+            return tidy(found[0])
+    return None
 
 
 _langlink_cache: dict = {}
