@@ -72,7 +72,7 @@ class MemiConfig:
     label_open_map: str = "open map"
     label_listen: str = "listen"
     label_all: str = "all"  # a filter with nothing picked: "eras: all"
-    label_share: str = "share"  # shares the category being played
+    label_share: str = "share"  # shares the card on screen, to ask a friend
     label_link_copied: str = "link copied"  # where the browser can't share
     # The desktop side panel, before the answer is revealed.
     label_what_is_it: str = "what is it?"
@@ -160,6 +160,23 @@ class MemiConfig:
     # the game's language (and per language in ``languages``).
     filter_title: str = "{category}: {option} — {title}"
     filter_description: str = "{category}: {option} ({count}). {site}"
+
+    # A shared card's page, /flags/c/3f9a2b1c: that card, not yet revealed,
+    # for a friend to answer; then the category plays on. Its preview is the
+    # card's own picture, its title the question, and the address a code, so
+    # neither gives the answer away. Not for search engines (noindex).
+    # Placeholders: {question} (the card's, as the panel asks it),
+    # {category}, {title}, {subtitle}, and {description}: the category's
+    # own, else the site's.
+    card_title: str = "{question} — {category} · {title}"
+    card_description: str = "{description}"
+
+    # IndexNow key (8–128 letters, digits, dashes), or the MEMI_INDEXNOW_KEY
+    # env var. With one, the game serves it at /<key>.txt and, once per
+    # deploy, sends every sitemap URL to IndexNow (Bing and others) so they
+    # recrawl within hours. Public by design: the file proves the site is
+    # yours. See memi_engine/indexnow.py.
+    indexnow_key: str | None = None
 
     # Summary of the collapsed list of the category's items. Closed by default:
     # the names are the answers the game asks players to recall, so they are in

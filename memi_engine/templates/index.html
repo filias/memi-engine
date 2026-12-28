@@ -114,7 +114,7 @@
                 <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
                 <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
                 <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
-                <button id="share-btn" class="bottom-btn" type="button" onclick="shareCategory()" hidden>{{ config.label_share }}</button>
+                <button id="share-btn" class="bottom-btn" type="button" onclick="shareCard()" hidden>{{ config.label_share }}</button>
             </div>
             <div class="panel-foot">
                 {% for footer_id, footer_html in config.footers.items() %}
@@ -193,6 +193,7 @@
     // ?cat=<key>, else null. app.js opens straight into it on load.
     var INITIAL_CATEGORY = {{ (initial_category or none) | tojson }};
     var INITIAL_FILTERS = {{ (initial_filters or {}) | tojson }};
+    var INITIAL_CARD = {{ (initial_card or none) | tojson }};
     var FILTER_PAGES = {{ (filter_page_slugs or {}) | tojson }};
     // Each category's shareable path (/<slug>); the address bar follows the game.
     var CATEGORY_SLUGS = {{ category_slugs | tojson }};

@@ -1,0 +1,158 @@
+"""Sharing a card: /flags/c/<code> opens that card for a friend to answer."""
+
+import io
+import re
+
+import pytest
+from PIL import Image
+
+from memi_engine import CategoryProvider, MemiConfig, create_app, og, register, seo
+
+FLAGS = ["Angola", "Benin", "Chad", "Egypt", "Ghana", "Kenya", "Mali", "Togo"]
+
+
+class Flags(CategoryProvider):
+    key = "geography:flags"
+    items = FLAGS
+    filters = {"continents": {"africa": FLAGS[:6]}}
+
+    def get_image(self, item):
+        return {"name": item, "image": f"http://img.test/{item}.png"}
+
+
+class People(CategoryProvider):
+    key = "history:people"
+    items = ["Ada Lovelace", "Alan Turing"]
+    question = "who is it?"
+    translations = {"en": {"who is it?": "who is this?"}}
+
+    def get_image(self, item):
+        return {"name": item, "image": f"http://img.test/{item}.png"}
+
+
+def make_client(**kwargs):
+    register(Flags())
+    register(People())
+    defaults = dict(title="memi world", subtitle="practise your memory",
+                    description="Free picture quiz.")
+    defaults.update(kwargs)
+    return create_app(MemiConfig(**defaults)).test_client()
+
+
+@pytest.fixture
+def client():
+    og.clear_cache()
+    return make_client()
+
+
+CHAD = seo.card_code("geography:flags", "Chad")
+
+
+def test_codes_are_short_stable_and_not_the_answer():
+    assert CHAD == seo.card_code("geography:flags", "Chad")
+    assert len(CHAD) == 8 and "chad" not in CHAD.lower()
+    assert CHAD != seo.card_code("geography:capitals", "Chad")
+    codes = {seo.card_code("geography:flags", i) for i in FLAGS}
+    assert len(codes) == len(FLAGS)
+
+
+def test_every_card_carries_its_share_code(client):
+    data = client.get("/api/random?cats=geography:flags").get_json()
+    assert data["share"] == seo.card_code("geography:flags", data["item"])
+
+
+def test_a_shared_card_is_dealt_first(client):
+    for _ in range(5):
+        url = f"/api/random?cats=geography:flags&card={CHAD}"
+        assert client.get(url).get_json()["item"] == "Chad"
+
+
+def test_even_outside_the_filters(client):
+    togo = seo.card_code("geography:flags", "Togo")
+    url = f"/api/random?cats=geography:flags&continents=africa&card={togo}"
+    assert client.get(url).get_json()["item"] == "Togo"
+
+
+def test_an_unknown_code_deals_as_usual(client):
+    data = client.get("/api/random?cats=geography:flags&card=nope").get_json()
+    assert data["item"] in FLAGS
+
+
+def test_card_page_asks_without_answering(client):
+    resp = client.get(f"/flags/c/{CHAD}")
+    assert resp.status_code == 200
+    html = resp.data.decode()
+    assert "<title>what is it? — flags · memi world</title>" in html
+    assert f'var INITIAL_CARD = "{CHAD}";' in html
+    assert 'var INITIAL_CATEGORY = "geography:flags";' in html
+    head = html.split("</head>")[0]
+    assert "Chad" not in head
+
+
+def test_card_page_previews_as_its_own_picture(client):
+    html = client.get(f"/flags/c/{CHAD}").data.decode()
+    image = f"http://localhost/og/c/flags/{CHAD}.jpg"
+    assert f'property="og:image" content="{image}"' in html
+    assert 'property="og:image:width" content="1200"' in html
+
+
+def test_card_page_is_kept_out_of_search(client):
+    html = client.get(f"/flags/c/{CHAD}").data.decode()
+    assert '<meta name="robots" content="noindex">' in html
+    assert "/c/" not in client.get("/sitemap.xml").data.decode()
+    # Ordinary pages stay indexable.
+    assert 'name="robots"' not in client.get("/flags").data.decode()
+
+
+def test_the_categorys_question_and_description(client):
+    c = make_client(category_descriptions={"history:people": "Famous people."})
+    code = seo.card_code("history:people", "Alan Turing")
+    html = c.get(f"/people/c/{code}").data.decode()
+    assert "<title>who is it? — people · memi world</title>" in html
+    assert '<meta name="description" content="Famous people.">' in html
+
+
+def test_in_a_second_language():
+    c = make_client(html_lang="pt", languages={"en": {}})
+    code = seo.card_code("history:people", "Alan Turing")
+    html = c.get(f"/en/people/c/{code}").data.decode()
+    assert "<title>who is this? — people · memi world</title>" in html
+
+
+def test_a_card_taken_out_opens_its_category(client):
+    resp = client.get("/flags/c/00000000")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/flags")
+    assert client.get(f"/nope/c/{CHAD}").status_code == 404
+
+
+def test_preview_image_is_drawn_from_the_card(client, monkeypatch):
+    seen = []
+
+    def fake_picture(candidate, base_url):
+        get_image, item = candidate
+        seen.append(item)
+        return Image.new("RGB", (300, 200), "red")
+
+    monkeypatch.setattr(og, "_picture", fake_picture)
+    resp = client.get(f"/og/c/flags/{CHAD}.jpg")
+    assert resp.status_code == 200 and resp.mimetype == "image/jpeg"
+    assert seen == ["Chad"]
+    assert Image.open(io.BytesIO(resp.data)).size == (1200, 630)
+
+
+def test_a_card_whose_picture_cant_be_drawn_previews_as_its_category(
+    client, monkeypatch
+):
+    calls = []
+    monkeypatch.setattr(og, "_picture", lambda c, b: None)
+    monkeypatch.setattr(
+        og, "preview", lambda key, cands, color, base: calls.append(key) or b"jpg"
+    )
+    resp = client.get(f"/og/c/flags/{CHAD}.jpg")
+    assert resp.status_code == 200 and calls == ["cat:geography:flags"]
+
+
+def test_share_button_shares_the_card(client):
+    html = client.get("/flags").data.decode()
+    assert re.search(r'id="share-btn"[^>]*onclick="shareCard\(\)"', html)

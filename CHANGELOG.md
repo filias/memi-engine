@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.9] - 2026-12-28
+
+### Added
+- Share a card: the share button sends the card on screen, to ask a friend.
+  Its link, `/<slug>/c/<code>`, opens that card first (not yet revealed,
+  whatever the filters), then the category plays on. The code is a short hash,
+  not the answer; the link previews as the card's own picture, fitted whole on
+  a white card in the game's colour (outlined for `image_outline` categories),
+  with the question as its title (`card_title`, `card_description`). Pages are
+  `noindex` and stay out of the sitemap. A picture that can't be drawn (SVG,
+  or a host that refuses servers) previews as its category; a card since taken
+  out of the game opens its category. Every `/api/random` card carries its
+  `share` code; `card=<code>` deals that card first.
+- IndexNow: with `indexnow_key` (or `MEMI_INDEXNOW_KEY`), the game serves the
+  key at `/<key>.txt` and, once per deploy and host, posts every sitemap URL
+  to IndexNow, so Bing and the others recrawl within hours. Local hosts are
+  skipped; a refused post is retried by the next process.
+
 ## [0.14.8] - 2026-12-28
 
 ### Added

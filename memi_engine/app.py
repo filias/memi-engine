@@ -26,7 +26,7 @@ from flask import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from memi_engine import images, og, registry, seo
+from memi_engine import images, indexnow, og, registry, seo
 from memi_engine.config import MemiConfig
 from memi_engine.menu import build_menu
 
@@ -251,6 +251,19 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                     kept.setdefault(key, {})[slug] = {**page, "items": items}
         return kept
 
+    _card_codes: dict = {}
+
+    def _card_item(key: str | None, code: str) -> str | None:
+        """The card a share code names in a category, if it still plays."""
+        if not key or not registry.get(key):
+            return None
+        items = _category_items(key)
+        codes = _card_codes.get(key)
+        if codes is None or len(codes) != len(items):
+            codes = {seo.card_code(key, item): item for item in items}
+            _card_codes[key] = codes
+        return codes.get(code)
+
     def _filter_page_slugs() -> dict:
         slugs: dict = {}
         for key, options in _filter_pages().items():
@@ -278,7 +291,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         return links
 
     def _render_index(initial_category=None, page=None, category=None,
-                      lang="", path="/", initial_filters=None):
+                      lang="", path="/", initial_filters=None, initial_card=None):
         lang = lang or base_lang
         cfg = configs[lang]
         top_level, subs = build_menu(cfg.category_labels)
@@ -304,6 +317,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             },
             category=category,
             initial_filters=initial_filters,
+            initial_card=initial_card,
             # Which filter option has a page, so the address bar can follow
             # the filter bar: {key: {filter: {option: slug}}}.
             filter_page_slugs=_filter_page_slugs(),
@@ -410,6 +424,39 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             {page["filter"]: [page["option"]]},
         )
 
+    def card_landing(slug, code, lang=""):
+        """A shared card, /flags/c/3f9a2b1c: that card first, then the category.
+
+        A card since taken out of the game opens its category instead.
+        """
+        lang = lang or base_lang
+        key = seo.category_slugs(registry.get_all()).get(slug)
+        if key is None:
+            abort(404)
+        canonical = seo.canonical_slugs(registry.get_all()).get(key, slug)
+        if _card_item(key, code) is None:
+            return redirect(f"{_prefix(lang)}/{canonical}")
+        path = f"/{canonical}/c/{code}"
+        elsewhere = _preferred_elsewhere(lang, path)
+        if elsewhere:
+            return elsewhere
+        cfg = configs[lang]
+        provider = registry.get(key)
+        question = provider.question or cfg.label_what_is_it
+        if provider.question and lang != base_lang:
+            question = provider.translate(provider.question, lang)
+        meta = seo.card_meta(cfg, key, question, len(_category_items(key)))
+        page = _page(meta, path, lang)
+        # Its own picture as the preview; kept out of search results, where a
+        # page per card would be thousands of near-empty pages.
+        page["og_image"] = _preview_url(f"/og/c/{canonical}/{code}.jpg") or (
+            _preview_url(f"/og/{canonical}.jpg") or config.og_image
+        )
+        drawn = page["og_image"] != config.og_image
+        page["og_drawn"] = bool(page["og_image"]) and drawn
+        page["robots"] = "noindex"
+        return _render_index(key, page, None, lang, path, None, code)
+
     def about(lang=""):
         lang = lang or base_lang
         elsewhere = _preferred_elsewhere(lang, "/about")
@@ -430,6 +477,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
     app.add_url_rule("/", "index", index)
     app.add_url_rule("/<slug>", "category_landing", category_landing)
     app.add_url_rule("/<slug>/<option>", "filter_landing", filter_landing)
+    app.add_url_rule("/<slug>/c/<code>", "card_landing", card_landing)
     app.add_url_rule("/about", "about", about)
     for code in configs:
         if code == base_lang:
@@ -454,6 +502,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             f"/{code}/<slug>/<option>", f"filter_landing_{code}",
             lambda slug, option, code=code: filter_landing(slug, option, code),
         )
+        app.add_url_rule(
+            f"/{code}/<slug>/c/<card>", f"card_landing_{code}",
+            lambda slug, card, code=code: card_landing(slug, card, code),
+        )
 
     @app.route("/robots.txt")
     def robots_txt():
@@ -471,15 +523,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         )
         return Response(body, mimetype="text/plain")
 
-    @app.route("/sitemap.xml")
-    def sitemap_xml():
-        """Every page worth indexing, built from the registry.
-
-        The category pages are reachable in the UI only by clicking a button,
-        so without this a crawler finds the home page and nothing else. A new
-        provider appears here the moment it registers — nothing to maintain.
-        """
-        base = _site_url()
+    def _sitemap_paths() -> list[str]:
+        """Every page worth indexing, as paths: the sitemap's, and IndexNow's."""
         pages = ["/", "/about"]
         slugs = seo.canonical_slugs(registry.get_all())
         pages += [f"/{slug}" for slug in sorted(slugs.values())]
@@ -490,11 +535,22 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             for key in sorted(filtered, key=lambda k: slugs[k])
             for option in filtered[key]
         ]
-        paths = [
+        return [
             (_prefix(code) + page) if page != "/" else (_prefix(code) + "/")
             for code in configs
             for page in pages
         ]
+
+    @app.route("/sitemap.xml")
+    def sitemap_xml():
+        """Every page worth indexing, built from the registry.
+
+        The category pages are reachable in the UI only by clicking a button,
+        so without this a crawler finds the home page and nothing else. A new
+        provider appears here the moment it registers — nothing to maintain.
+        """
+        base = _site_url()
+        paths = _sitemap_paths()
         urls = "".join(
             f"<url><loc>{escape(base + quote(path))}</loc></url>" for path in paths
         )
@@ -504,6 +560,37 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             f"{urls}</urlset>"
         )
         return Response(body, mimetype="application/xml")
+
+    # --- IndexNow: tell Bing and others what a deploy changed ---
+
+    indexnow_key = config.indexnow_key or os.environ.get("MEMI_INDEXNOW_KEY", "")
+    if indexnow_key and not indexnow.valid_key(indexnow_key):
+        _logger.warning("IndexNow key is not 8-128 letters, digits or dashes; off")
+        indexnow_key = ""
+
+    if indexnow_key:
+        app.add_url_rule(
+            f"/{indexnow_key}.txt", "indexnow_key",
+            lambda: Response(indexnow_key, mimetype="text/plain"),
+        )
+
+        indexnow_hosts: set[str] = set()
+
+        @app.before_request
+        def _indexnow_once():
+            # The first request a new version serves knows the host; the
+            # claim keeps it to one post per host and deploy, across workers.
+            origin = _site_url()
+            host = origin.split("://", 1)[-1].split("/", 1)[0].split(":")[0]
+            if host in indexnow_hosts:
+                return
+            indexnow_hosts.add(host)
+            if app.testing or not indexnow.claim(host, config.version or "dev"):
+                return
+            urls = [origin + quote(path) for path in _sitemap_paths()]
+            indexnow.submit_in_background(
+                host, indexnow_key, origin, urls, config.version or "dev"
+            )
 
     # --- Link previews, icons and the app manifest ---
 
@@ -518,6 +605,24 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         items = og.pick(key, items, first=provider.preview_items)
         candidates = [(provider.get_image, item) for item in items]
         return _preview_response(f"cat:{key}", candidates)
+
+    @app.route("/og/c/<slug>/<code>.jpg")
+    def og_card(slug, code):
+        """A shared card's preview: its own picture, else its category's."""
+        key = seo.category_slugs(registry.get_all()).get(slug)
+        item = _card_item(key, code)
+        if item is None or not config.og_previews:
+            abort(404)
+        provider = registry.get(key)
+        data = og.card_preview(
+            f"card:{key}:{item}", (provider.get_image, item),
+            config.favicon_color, _site_url(), provider.image_outline,
+        )
+        if data is None:
+            return og_category(seo.canonical_slugs(registry.get_all())[key])
+        resp = Response(data, mimetype="image/jpeg")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
 
     @app.route("/og.jpg")
     def og_home():
@@ -625,6 +730,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         if not unseen:
             return jsonify({"error": "All items seen"}), 400
         candidates = random.sample(unseen, min(10, len(unseen)))
+        # A shared card (see card_landing) first, whatever the filters say.
+        shared = _card_item(category, request.args.get("card", ""))
+        if shared:
+            candidates = [shared, *[c for c in candidates if c != shared]]
 
         for item in candidates:
             result = provider.get_image(item)
@@ -632,6 +741,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                 continue
 
             result["item"] = item
+            result["share"] = seo.card_code(category, item)
             result["count"] = count
             result["total"] = total
 

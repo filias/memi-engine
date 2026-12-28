@@ -117,6 +117,54 @@ def compose(pictures: list[Image.Image], color: str) -> bytes:
     return out.getvalue()
 
 
+def compose_card(picture: Image.Image, color: str, outline: bool = False) -> bytes:
+    """One card's preview: its whole picture on a white card, on the game's colour.
+
+    Fitted, not cropped: a flag or a portrait cut to fill the frame would lose
+    the very part that is the question. ``outline`` (a category's
+    ``image_outline``) draws its edge, as the card does, for white flags.
+    """
+    canvas = Image.new("RGB", (WIDTH, HEIGHT), color)
+    inset, pad = 28, 24
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle(
+        (inset, inset, WIDTH - inset, HEIGHT - inset), radius=28, fill="white"
+    )
+    box = (WIDTH - 2 * (inset + pad), HEIGHT - 2 * (inset + pad))
+    shown = ImageOps.contain(picture, box, Image.Resampling.LANCZOS)
+    left, top = (WIDTH - shown.width) // 2, (HEIGHT - shown.height) // 2
+    canvas.paste(shown, (left, top))
+    if outline:
+        draw.rectangle(
+            (left - 1, top - 1, left + shown.width, top + shown.height),
+            outline=(170, 170, 170), width=2,
+        )
+    badge = icon_image(96, color)
+    canvas.paste(badge, (inset + 12, HEIGHT - inset - 12 - 96), badge)
+    out = io.BytesIO()
+    canvas.save(out, "JPEG", quality=85, optimize=True)
+    return out.getvalue()
+
+
+def card_preview(
+    cache_key: str,
+    candidate: Candidate,
+    color: str,
+    base_url: str,
+    outline: bool = False,
+) -> bytes | None:
+    """A shared card's preview, or None when its picture can't be drawn (SVG)."""
+    with _lock:
+        cached = _cache.get(cache_key)
+    if cached and (cached[0] is not None or time.time() - cached[1] < RETRY_AFTER):
+        return cached[0]
+    picture = _picture(candidate, base_url)
+    data = compose_card(picture, color, outline) if picture is not None else None
+    with _lock:
+        _cache[cache_key] = (data, time.time())
+    return data
+
+
 def preview(
     cache_key: str, candidates: Sequence[Candidate], color: str, base_url: str
 ) -> bytes | None:

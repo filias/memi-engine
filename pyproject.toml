@@ -1,6 +1,6 @@
 [project]
 name = "memi-engine"
-version = "0.14.8"
+version = "0.14.9"
 description = "Engine for building memi memory card game instances"
 license = "MIT"
 license-files = ["LICENSE"]

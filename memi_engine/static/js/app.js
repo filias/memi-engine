@@ -11,6 +11,10 @@ let currentDetails = null;
 let currentAudio = null;
 let playingAudio = null;
 let currentItem = '';
+// The card on screen's share code (/flags/c/<code>), and a shared card still
+// waiting to be dealt: the one a /<slug>/c/<code> link opened.
+let currentShare = '';
+let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
 let currentCats = '';
 let lettersRevealed = 0;
 let seenItems = [];
@@ -177,14 +181,21 @@ function filterPageSlug(key) {
     return (pages[filterName] || {})[values[0]] || null;
 }
 
-// Share the category being played: the phone's share sheet where there is
-// one, else copy the link. Its preview (og:image) is the category's own
-// pictures. The category, not a score: memi keeps none, on purpose.
-function shareCategory() {
+// Share the card on screen, to ask a friend: its link opens that card, not
+// yet revealed, and previews as its picture and question (never the answer).
+// Before any card, the page itself. The phone's share sheet where there is
+// one, else copy the link. A card, not a score: memi keeps none, on purpose.
+function shareCard() {
     const btn = document.getElementById('share-btn');
-    const url = window.location.origin + window.location.pathname;
+    let url = window.location.origin + window.location.pathname;
+    const slug = selectedCategories.length === 1 ? CATEGORY_SLUGS[selectedCategories[0]] : null;
+    if (currentShare && slug) {
+        const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
+        url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
+    }
     if (navigator.share) {
-        navigator.share({ url: url }).catch(() => {});
+        const question = document.getElementById('panel-question').textContent || '';
+        navigator.share({ text: question, url: url }).catch(() => {});
         return;
     }
     if (!navigator.clipboard) return;
@@ -299,9 +310,10 @@ function toggleFilter(filterName, value, btn) {
     if (loaded || selectedCategories.length > 0) loadNew();
 }
 
-function buildFetchUrl() {
+function buildFetchUrl(withCard) {
     const cats = selectedCategories.join(',');
     let url = `/api/random?cats=${encodeURIComponent(cats)}`;
+    if (withCard && pendingCard) url += `&card=${encodeURIComponent(pendingCard)}`;
     if (typeof GAME_LANG === 'string' && GAME_LANG) {
         url += `&lang=${encodeURIComponent(GAME_LANG)}`;
     }
@@ -412,7 +424,7 @@ async function loadNew() {
     const maxRetries = 5;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
         try {
-            const resp = await fetch(buildFetchUrl());
+            const resp = await fetch(buildFetchUrl(true));
             const data = await resp.json();
             if (generation !== loadGeneration) return;
 
@@ -488,6 +500,8 @@ function setCurrent(data) {
     currentDetails = data.details || null;
     currentAudio = data.audio || null;
     currentItem = data.item || data.name;
+    currentShare = data.share || '';
+    pendingCard = null;  // dealt, or another card came first: once only
     currentCats = selectedCategories.join(',');
     updateCount(data);
     const question = document.getElementById('panel-question');

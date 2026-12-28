@@ -14,6 +14,7 @@ override for instances that want their own wording.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from collections import Counter
@@ -295,6 +296,27 @@ def filter_meta(config, key: str, option: str, count: int) -> dict:
         "title": _format(config.filter_title, **values),
         "description": shorten(text),
         "intro": text,
+    }
+
+
+def card_code(key: str, item: str) -> str:
+    """The code a shared card goes by: short, stable, and not its answer."""
+    return hashlib.sha1(f"{key}\n{item}".encode()).hexdigest()[:8]
+
+
+def card_meta(config, key: str, question: str, total: int) -> dict:
+    """Title and description of a shared card's page."""
+    values = {
+        "question": question,
+        "category": category_label(key, config.category_labels),
+        "title": config.title,
+        "subtitle": config.subtitle,
+        "description": category_description(config, key, total)
+        or site_description(config),
+    }
+    return {
+        "title": _format(config.card_title, **values),
+        "description": shorten(_format(config.card_description, **values)),
     }
 
 
