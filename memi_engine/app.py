@@ -211,6 +211,18 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         cfg = configs[lang or base_lang]
         return seo.category_meta(cfg, key, len(_category_items(key)))
 
+    def _intro_picture(key: str, lang: str = "") -> dict | None:
+        """The category's small picture under its description, alt in ``lang``."""
+        provider = registry.get(key)
+        picture = getattr(provider, "intro_picture", None) if provider else None
+        if not picture or not picture.get("src"):
+            return None
+        lang = lang or base_lang
+        alt = picture.get("alt", "")
+        if alt and lang != base_lang:
+            alt = provider.translate(alt, lang)
+        return {"src": picture["src"], "href": picture.get("href", ""), "alt": alt}
+
     def _category_content(key: str, lang: str = "") -> dict:
         """The server-rendered half of a category landing page.
 
@@ -229,6 +241,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         return {
             "label": seo.category_label(key, cfg.category_labels),
             "intro": seo.category_intro(cfg, key, len(items)),
+            "picture": _intro_picture(key, lang),
             "count": len(items),
             # Not "items": Jinja resolves `category.items` to dict.items.
             "names": shown,
@@ -316,6 +329,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                         key, cfg.category_labels, cfg.card_category_names
                     ),
                     "intro": seo.category_intro(cfg, key, len(_category_items(key))),
+                    "picture": _intro_picture(key, lang),
                 }
                 for key in registry.get_all()
             },

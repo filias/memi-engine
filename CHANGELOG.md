@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.9] - 2026-12-29
+
+### Added
+- A category can show a small picture under its description in the side
+  panel, such as a map of a metro network, that opens a larger one: the
+  provider's `intro_picture`, `{"src", "href", "alt"}`. Its alt text is
+  translated like answers. It follows the game when the player switches
+  category.
+
 ## [0.15.8] - 2026-12-29
 
 ### Changed

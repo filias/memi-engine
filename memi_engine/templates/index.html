@@ -88,6 +88,11 @@
         <div class="panel-head" id="panel-head"{% if not category and not config.description %} hidden{% endif %}>
             <p class="panel-title" id="panel-title"{% if not category %} hidden{% endif %}>{{ category.label if category else "" }}</p>
             <p class="panel-intro" id="panel-intro">{{ category.intro if category else config.description }}</p>
+            {#- A small picture of what the category is (a metro map): opens it large. #}
+            {%- set picture = category.picture if category else None %}
+            <a class="panel-picture" id="panel-picture" target="_blank" rel="noopener"{% if picture %} href="{{ picture.href }}"{% else %} hidden{% endif %}>
+                <img id="panel-picture-img" alt="{{ picture.alt if picture else '' }}"{% if picture %} src="{{ picture.src }}"{% endif %} loading="lazy">
+            </a>
         </div>
         <div class="panel-card">
             {#- The question, then the answer, with sharing the card beside it. #}

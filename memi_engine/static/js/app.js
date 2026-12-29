@@ -524,6 +524,21 @@ function updatePanelHead() {
     title.hidden = !t;
     intro.textContent = i;
     intro.hidden = !i;
+    // The category's small picture (a metro map), when it has one.
+    const pictureLink = document.getElementById('panel-picture');
+    if (pictureLink) {
+        const info = selectedCategories.length === 1
+            && typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[selectedCategories[0]];
+        const picture = info && info.picture;
+        const img = document.getElementById('panel-picture-img');
+        if (picture) {
+            if (img.getAttribute('src') !== picture.src) img.src = picture.src;
+            img.alt = picture.alt || '';
+            if (picture.href) pictureLink.href = picture.href;
+            else pictureLink.removeAttribute('href');
+        }
+        pictureLink.hidden = !picture;
+    }
     head.hidden = !t && !i;
     if (selectedCategories.length === 0) {
         document.getElementById('panel-question').hidden = true;

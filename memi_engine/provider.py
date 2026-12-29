@@ -47,6 +47,12 @@ class CategoryProvider:
             game's ``label_what_is_it``: a poster category whose answer is the
             year asks "which year?". In the game's language; other languages
             go through ``translations``.
+        intro_picture: A small picture under the category's description in
+            the side panel, such as a map of a metro network, and the page it
+            opens: ``{"src": url, "href": url, "alt": text}``. Small enough
+            to be a sign of what the category is, not a cheat sheet. ``alt``
+            is in the game's language; other languages go through
+            ``translations``. None (the default) shows nothing.
     """
 
     key: str = ""
@@ -59,6 +65,7 @@ class CategoryProvider:
     footers: list[str] = []
     tag_style: str | None = None  # "plain", "scientific", or None (auto-detect)
     question: str | None = None
+    intro_picture: dict[str, str] | None = None
     submenu_default: bool = False
     map_zoom: int | None = None
     map_bounds: tuple[tuple[float, float], tuple[float, float]] | None = None

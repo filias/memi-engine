@@ -438,3 +438,53 @@ def test_excluded_items_stay_out_of_the_list(client, monkeypatch):
     assert "Belem Tower" in html
     assert "Jeronimos" not in html
     assert "category (1)" in html
+
+
+# --- A category's small picture under its description ---
+
+
+class Metro(CategoryProvider):
+    key = "culture:metro"
+    items = ["Rossio", "Oriente"]
+    intro_picture = {
+        "src": "http://img.test/map.png",
+        "href": "http://img.test/map",
+        "alt": "mapa do metro",
+    }
+    translations = {"en": {"mapa do metro": "metro map"}}
+
+    def get_image(self, item):
+        return {"name": item, "image": f"http://img.test/{item}.png"}
+
+
+def _metro_client():
+    register(Metro())
+    register(Food())
+    config = MemiConfig(html_lang="pt", languages={"en": {}})
+    return create_app(config).test_client()
+
+
+def test_picture_shows_under_the_description_on_its_page():
+    html = head_of(_metro_client(), "/metro")
+    assert '<a class="panel-picture" id="panel-picture" target="_blank" ' \
+        'rel="noopener" href="http://img.test/map">' in html
+    assert 'alt="mapa do metro" src="http://img.test/map.png"' in html
+
+
+def test_picture_alt_in_another_language():
+    html = head_of(_metro_client(), "/en/metro")
+    assert 'alt="metro map" src="http://img.test/map.png"' in html
+    assert '"alt": "metro map"' in html.split("CATEGORY_INFO")[1]
+
+
+def test_picture_follows_the_game_to_its_category():
+    # Played from another page, the game shows it when it moves to the metro.
+    info = head_of(_metro_client(), "/food").split("CATEGORY_INFO")[1]
+    assert '"src": "http://img.test/map.png"' in info
+    assert '"picture": null' in info  # food has none
+
+
+def test_no_picture_by_default(client):
+    html = head_of(client, "/monuments")
+    assert 'id="panel-picture" target="_blank" rel="noopener" hidden>' in html
+    assert "<img id=\"panel-picture-img\" alt=\"\" loading" in html

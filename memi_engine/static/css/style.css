@@ -1011,6 +1011,27 @@ h1 a,
     width: 100%;
 }
 
+/* A small picture of what the category is, under its description: a sign,
+   not a cheat sheet. */
+.panel-picture {
+    display: block;
+    width: 7.5rem;
+    margin-top: 0.75rem;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    transition: opacity 0.2s;
+}
+
+.panel-picture:hover {
+    opacity: 0.85;
+}
+
+.panel-picture img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
 /* Phones: only the share button shows here, under the hint, with its word. */
 .panel-ask {
     order: 1;
