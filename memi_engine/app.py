@@ -930,7 +930,10 @@ def _collect_filters() -> dict:
 WARM_UP = os.environ.get("MEMI_WARM_UP", "1") != "0"
 WARM_UP_DELAY = 10  # let the workers take their first requests
 WARM_UP_EVERY = 86400
-WARM_UP_PAUSE = 1.0  # a polite pace for Wikimedia's APIs
+# A polite pace for Wikimedia's APIs: one request every 1.5 seconds at most
+# from the warm-up (a card is up to six), well under where they start to
+# answer 429. Players' own requests aren't slowed.
+WARM_UP_PAUSE = 1.5
 
 
 def _start_warm_up(config, configs, base_lang) -> None:
@@ -968,8 +971,9 @@ def warm_up(config, configs, base_lang, pause: float = WARM_UP_PAUSE) -> int:
     """Look up every card's picture and details, in each of the game's languages.
 
     What's already in the cache costs nothing; returns how many cards were
-    looked at.
+    looked at. ``pause``: seconds between two of its requests.
     """
+    images.pace_requests(pause)
     done = 0
     for key, provider in sorted(registry.get_all().items()):
         for item in list(provider.items):
@@ -979,7 +983,6 @@ def warm_up(config, configs, base_lang, pause: float = WARM_UP_PAUSE) -> int:
             wait = images.backoff_remaining()
             if wait:
                 time.sleep(wait)
-            started = time.monotonic()
             for lang in configs:
                 token = images.use_details_lang(lang if lang != base_lang else None)
                 try:
@@ -994,9 +997,6 @@ def warm_up(config, configs, base_lang, pause: float = WARM_UP_PAUSE) -> int:
                 finally:
                     images.reset_details_lang(token)
             done += 1
-            # Only a card that went out to Wikipedia waits; cached ones fly.
-            if pause and time.monotonic() - started > 0.05:
-                time.sleep(pause)
     return done
 
 

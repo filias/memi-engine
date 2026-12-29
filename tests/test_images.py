@@ -483,3 +483,28 @@ def test_a_failed_lookup_is_retried_within_minutes(mock_get, monkeypatch):
     later = images.time.time() + images._FAILED_TTL + 1
     monkeypatch.setattr(images.time, "time", lambda: later)
     assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+
+
+def test_a_paced_thread_spaces_its_requests(mock_get, monkeypatch):
+    slept = []
+    clock = iter([100.0, 100.0, 100.2, 101.5, 101.5])
+    monkeypatch.setattr(images.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(images.time, "sleep", slept.append)
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.pace_requests(1.5)
+    try:
+        images.get_wikipedia_image("Lion")
+        images.get_wikipedia_image("Tiger")
+    finally:
+        images.pace_requests(0)
+    assert slept == [pytest.approx(1.3)]
+    assert len(mock_get["calls"]) == 2
+
+
+def test_unpaced_requests_never_wait(mock_get, monkeypatch):
+    slept = []
+    monkeypatch.setattr(images.time, "sleep", slept.append)
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    images.get_wikipedia_image("Tiger")
+    assert slept == []

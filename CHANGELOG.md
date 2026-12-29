@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-29
+
+### Fixed
+- Cards could come without their details (the Wikipedia summary) for a while:
+  the warm-up paced itself per card, but a card is up to six requests, enough
+  for Wikimedia to answer 429 now and then, which stops all its lookups for a
+  minute or more. The warm-up's requests are now at least 1.5 seconds apart;
+  players' own requests are never slowed.
+
+### Added
+- A 429 from Wikimedia is logged as a warning, so the server's log shows it.
+
 ## [0.16.2] - 2026-12-29
 
 ### Fixed

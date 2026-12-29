@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextvars
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -101,6 +102,19 @@ _BACKOFF_DEFAULT = 300
 _backoff_until: dict[str, float] = {}
 
 
+_log = logging.getLogger(__name__)
+
+# A background thread (the warm-up) can space its own requests out; players'
+# requests are never slowed.
+_pace = threading.local()
+
+
+def pace_requests(seconds: float) -> None:
+    """Space this thread's requests at least ``seconds`` apart (0: don't)."""
+    _pace.interval = seconds
+    _pace.last = 0.0
+
+
 class RateLimited(Exception):
     """A lookup skipped: the site asked us to slow down."""
 
@@ -121,6 +135,12 @@ def _get(url: str, **kwargs):
     site = _site(url)
     if time.time() < _backoff_until.get(site, 0.0):
         raise RateLimited(site)
+    interval = getattr(_pace, "interval", 0.0)
+    if interval:
+        wait = _pace.last + interval - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _pace.last = time.monotonic()
     resp = requests.get(url, **kwargs)
     if getattr(resp, "status_code", 200) == 429:
         headers = getattr(resp, "headers", None) or {}
@@ -128,7 +148,9 @@ def _get(url: str, **kwargs):
             wait = int(headers.get("Retry-After", _BACKOFF_DEFAULT))
         except (TypeError, ValueError):
             wait = _BACKOFF_DEFAULT
-        _backoff_until[site] = time.time() + max(wait, _BACKOFF_MIN)
+        wait = max(wait, _BACKOFF_MIN)
+        _backoff_until[site] = time.time() + wait
+        _log.warning("%s answered 429: no lookups for %ss", site, wait)
     return resp
 
 
