@@ -74,8 +74,8 @@ class MemiConfig:
     label_all: str = "all"  # a filter with nothing picked: "eras: all"
     label_share: str = "share"  # shares the card on screen, to ask a friend
     label_link_copied: str = "link copied"  # where the browser can't share
-    # On a computer with no share sheet, the share button copies the card
-    # itself (its picture, with the link as text) to paste into a chat.
+    # On a computer with no share sheet, the share button copies the card's
+    # picture to paste into a chat.
     label_card_copied: str = "card copied"
     # The desktop side panel, before the answer is revealed.
     label_what_is_it: str = "what is it?"

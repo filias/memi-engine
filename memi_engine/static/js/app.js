@@ -434,14 +434,11 @@ function shareCard() {
     };
     const copyLink = () => navigator.clipboard.writeText(url).then(
         () => copied(LABELS.linkCopied), () => {});
-    // No share sheet (most computers): copy the card itself, its picture with
-    // the link as text, so pasting into a chat sends the memi card rather
-    // than leaving it to the chat app to make a preview of the link.
+    // No share sheet (most computers): copy the card itself, so pasting into
+    // a chat sends the memi card. The picture alone: with the link beside it
+    // the chat app adds its own preview of the link, and the card shows twice.
     if (currentSharePng && navigator.clipboard.write && window.ClipboardItem) {
-        const item = new ClipboardItem({
-            'image/png': currentSharePng,
-            'text/plain': new Blob([url], { type: 'text/plain' }),
-        });
+        const item = new ClipboardItem({ 'image/png': currentSharePng });
         navigator.clipboard.write([item]).then(
             () => copied(LABELS.cardCopied || LABELS.linkCopied), copyLink);
         return;

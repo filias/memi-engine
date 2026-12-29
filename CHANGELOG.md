@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-29
+
+### Changed
+- On a computer, share copies the memi card's picture alone: with its link
+  beside it, a chat app such as Signal added its own preview of the link,
+  and one paste showed the card twice.
+
 ## [0.15.1] - 2026-12-29
 
 ### Changed
