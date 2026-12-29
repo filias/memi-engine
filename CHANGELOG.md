@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-29
+
+### Changed
+- On a computer the share button always copies the memi card, its picture
+  with the card's link as text, and no longer opens the share sheet that
+  Chrome and Safari have on a Mac: that sheet's Copy kept only the picture
+  file, which chat apps pasted twice, and dropped the link. Phones and
+  tablets keep the share sheet.
+
+### Added
+- `label_card_progress` ("card {seen} of {count}"): once a card is dealt, the
+  count over the picture says how far along the game is, of the cards being
+  played under the filters. Set it empty to keep the plain count (an edition
+  that rewrites the count itself, as memi family does, should).
+
 ## [0.15.3] - 2026-12-29
 
 ### Changed

@@ -212,3 +212,8 @@ def test_the_api_names_the_cards_own_category(client):
 def test_share_button_shares_the_card(client):
     html = client.get("/flags").data.decode()
     assert re.search(r'id="share-btn"[^>]*onclick="shareCard\(\)"', html)
+
+
+def test_the_page_carries_the_card_progress_label(client):
+    html = client.get("/").data.decode()
+    assert '"card {seen} of {count}"' in html

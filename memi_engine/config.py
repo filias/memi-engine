@@ -83,6 +83,10 @@ class MemiConfig:
     # label_card_total when no filter narrows it.
     label_card_count: str = "{count} of {total} cards"
     label_card_total: str = "{total} cards"
+    # How far along the game is, once a card is dealt: {seen} cards shown of
+    # the {count} being played ({total}: every card of the category). Empty:
+    # the count above instead.
+    label_card_progress: str = "card {seen} of {count}"
     done_html: str = ""  # Custom HTML shown when all items are done
 
     # Favicon: background of the rounded square (default dark goldenrod)

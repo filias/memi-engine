@@ -421,7 +421,12 @@ function shareCard() {
         const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
         url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
     }
-    if (navigator.share) {
+    // The share sheet on phones and tablets only. Computers have one too
+    // (Chrome and Safari on a Mac), but its Copy keeps only the picture file,
+    // which chat apps paste twice and without the link: there the card is
+    // copied straight to the clipboard instead, below.
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (navigator.share && touch) {
         const asked = document.getElementById('panel-question').textContent || '';
         const question = asked.charAt(0).toUpperCase() + asked.slice(1);
         const file = currentShareFile;
@@ -441,8 +446,8 @@ function shareCard() {
     };
     const copyLink = () => navigator.clipboard.writeText(url).then(
         () => copied(LABELS.linkCopied), () => {});
-    // No share sheet (most computers): copy the card itself, so pasting into
-    // a chat sends the memi card, with its link to play it.
+    // On a computer: copy the card itself, so pasting into a chat sends the
+    // memi card, with its link to play it.
     if (currentSharePng && navigator.clipboard.write && window.ClipboardItem) {
         const item = new ClipboardItem({
             'image/png': currentSharePng,
@@ -535,8 +540,12 @@ function updatePanelHead() {
 function updateCount(data) {
     const el = document.getElementById('card-count');
     if (!el || !data || typeof data.total !== 'number') return;
-    const label = data.count < data.total ? LABELS.cardCount : LABELS.cardTotal;
-    el.textContent = label.replace('{count}', data.count).replace('{total}', data.total);
+    // "card 12 of 111": the cards shown so far of those being played.
+    const seen = Math.min(seenItems.length, data.count);
+    let label = data.count < data.total ? LABELS.cardCount : LABELS.cardTotal;
+    if (LABELS.cardProgress && seen > 0) label = LABELS.cardProgress;
+    el.textContent = label.replace('{seen}', seen)
+        .replace('{count}', data.count).replace('{total}', data.total);
 }
 
 function toggleFilter(filterName, value, btn) {
