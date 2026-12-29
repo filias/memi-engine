@@ -199,7 +199,7 @@ Passed to `create_app`. Common fields:
 | `favicon_color`   | `"#b8860b"`          | Favicon background colour.               |
 | `wikipedia_lang`  | `"en"`               | Wikipedia edition for default images / *know more* links. |
 | `related_sites`   | `[]`                 | Sibling games to link from the about page. |
-| `label_*`         | English strings      | UI labels (for localization), incl. `label_share` / `label_link_copied`. |
+| `label_*`         | English strings      | UI labels (for localization), incl. `label_share` / `label_link_copied` and the card count (below). |
 | `html_lang`       | `"en"`               | `<html lang>` — set it for a non-English game; also the details panel's language. |
 | `site_url`        | `None`               | Canonical origin; taken from the request if unset. |
 | `description`     | `""`                 | Home page meta description; falls back to `about_html`. |
@@ -210,6 +210,10 @@ Passed to `create_app`. Common fields:
 | `contents_max`    | `200`                | Most item names that list will show.     |
 | `layout`          | `"classic"`          | `"enriched"` adds the details panel and a prominent *know more*. |
 | `category_labels` | `{}`                 | What the menu shows for key segments, e.g. `{"cultura": "culture"}`. |
+| `category_descriptions` | `{}`           | A sentence or two per category key, for its page, side panel and meta description. |
+| `filter_pages`    | `True`               | A landing page per filter option (see below). |
+| `card_category_names` | `{}`             | How a shared card names a category, by key, where the automatic name won't do. |
+| `indexnow_key`    | `None`               | Tells Bing and others about new pages on each deploy (see below). |
 | `languages`       | `{}`                 | Other languages the game is also played in — see below. |
 
 For a non-English game, set `wikipedia_lang` so the default image lookup and the
@@ -218,6 +222,13 @@ can also be set with the `MEMI_WIKIPEDIA_LANG` environment variable.
 
 All UI strings are `label_*` fields, so a fully localized game keeps its labels
 and `about_html` in its own language while the code stays English.
+
+The **card count** over the picture is three of them. `label_card_total`
+(`"{total} cards"`) and `label_card_count` (`"{count} of {total} cards"`, when
+filters narrow the category) say how many cards there are; once a card is
+dealt, `label_card_progress` (`"card {seen} of {count}"`) says how far along
+the game is instead. Set it to `""` to keep the plain count — an edition that
+rewrites the count itself must.
 
 ### More than one language
 
@@ -317,6 +328,26 @@ Pages also say what they are in **structured data** (JSON-LD): the home page is
 a `WebSite`, a category page a `Quiz` within it, with a `BreadcrumbList` back to
 the home page.
 
+**`category_descriptions`** gives a category a sentence or two of its own, by
+key, with the same placeholders as `category_intro`. It shows in place of the
+intro on the landing page and in the side panel, and is the page's meta
+description, so no two category pages share a search snippet. Set it per
+language in `languages`.
+
+**Filter pages.** Each filter option holding at least `filter_page_min` (5)
+cards, and fewer than the whole category, gets a landing page of its own —
+`/flags/africa`, `/animals/dinosaurs` — for the searches that name one. It
+opens the game with that option on, lists only its cards, links to its
+category and the other options, and is in the sitemap. `filter_title` and
+`filter_description` set its wording; `filter_pages=False` turns them off.
+With one option of one filter on, the address bar shows that option's page.
+
+**IndexNow.** With `indexnow_key` (or `MEMI_INDEXNOW_KEY`), the game serves the
+key at `/<key>.txt` and, once per deploy and host, posts every sitemap URL to
+IndexNow, so Bing and the others recrawl within hours rather than weeks. Local
+hosts are skipped; a refused post is retried by the next process. The key is
+public by design: it only proves the site is yours to the search engines.
+
 ### Link previews, sharing and home screens
 
 A link shared in a chat app is judged by its picture, so the engine draws one
@@ -334,9 +365,31 @@ are skipped. A preview is drawn on its first request and kept in memory. One
 with no pictures to draw redirects to `og_image`, or is a 404. Set
 `og_previews=False` to turn all of this off.
 
-While one category is being played, a **share** button sends its link through
-the phone's share sheet, or copies it where there is none. It shares the
-category, not a score: memi keeps none.
+**Sharing a card.** The **share** button sends the card on screen, to ask a
+friend (memi keeps no score to share). Each card has a link,
+`/<slug>/c/<code>`, that opens that card first, not yet revealed, and then
+plays its category on. The code is a short hash, not the answer. Card pages
+are `noindex` and stay out of the sitemap.
+
+- **On a computer** the button copies the card's link. Pasted into a chat, the
+  app shows its preview, **`/og/c/<slug>/<code>.jpg`**: a memi card drawn by
+  the server, with the card's picture, its question on a seal ("who is it?")
+  and the game's name. A picture the server can't fetch (an SVG, a host that
+  refuses servers, such as Fandom's) shows a question mark in its place.
+  Computers have a share sheet too, but its *Copy* keeps only a picture,
+  which chat apps paste without the link, so the engine doesn't use it there.
+- **On a phone or tablet** the button opens the share sheet with the same card
+  drawn by the browser (square, 1080×1080), with the link as text.
+
+The card names its category with the one it sits in, `countries › shapes`, as
+`shapes` alone doesn't say of what; a category named like its parent says it
+once. Where that reads badly, `card_category_names` names it instead, by key:
+`{"culture:sports:olympics:summer": "summer olympics"}`. `card_title` and
+`card_description` set the card page's title and description.
+
+The cards are lettered in Bricolage Grotesque (a bold, narrow instance shipped
+in `memi_engine/static/fonts/`, under the SIL Open Font License — see
+`OFL-bricolage.txt` there).
 
 **`/manifest.webmanifest`** and the PNG icons **`/icon-{180,192,512}.png`**
 (the favicon, drawn) let a player add the game to their home screen as an app.
@@ -380,4 +433,5 @@ ruff check .    # lint
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The card font, Bricolage Grotesque, is under the
+SIL Open Font License 1.1 (`memi_engine/static/fonts/OFL-bricolage.txt`).
