@@ -90,8 +90,15 @@
             <p class="panel-intro" id="panel-intro">{{ category.intro if category else config.description }}</p>
         </div>
         <div class="panel-card">
-            <p class="panel-question" id="panel-question" hidden>{{ config.label_what_is_it }}</p>
-            <p class="panel-answer" id="panel-answer" hidden></p>
+            {#- The question, then the answer, with sharing the card beside it. #}
+            <div class="panel-ask">
+                <p class="panel-question" id="panel-question" hidden>{{ config.label_what_is_it }}</p>
+                <p class="panel-answer" id="panel-answer" hidden></p>
+                <button id="share-btn" class="bottom-btn share-btn" type="button" onclick="shareCard()" aria-label="{{ config.label_share }}" data-tip="{{ config.label_share }}" hidden>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+                    <span class="share-label" id="share-label">{{ config.label_share }}</span>
+                </button>
+            </div>
             <p class="panel-tag" id="panel-tag" hidden></p>
             {#- The answer's own picture (a currency's notes): only once it is revealed. #}
             <img class="reveal-image" id="reveal-image" alt="" hidden>
@@ -112,13 +119,14 @@
             </div>
             <div class="controls">
                 <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
-                <button id="share-btn" class="bottom-btn" type="button" onclick="shareCard()" hidden>{{ config.label_share }}</button>
             </div>
             <div class="panel-foot">
                 {#- Settings and upkeep, apart from what is done with the card. #}
                 <div class="panel-tools">
-                    <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
-                    <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
+                    <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()" data-tip="{{ config.label_clues_tip }}" aria-describedby="clue-tip">{{ config.label_clues_off }}</button>
+                    <button id="report-btn" class="bottom-btn" onclick="reportItem()" data-tip="{{ config.label_report_tip }}" aria-describedby="report-tip" style="display:none;">{{ config.label_report }}</button>
+                    <span class="visually-hidden" id="clue-tip">{{ config.label_clues_tip }}</span>
+                    <span class="visually-hidden" id="report-tip">{{ config.label_report_tip }}</span>
                 </div>
                 {% for footer_id, footer_html in config.footers.items() %}
                 <footer id="{{ footer_id }}-footer" class="site-footer" style="display:none">

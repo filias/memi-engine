@@ -61,6 +61,9 @@ class MemiConfig:
     label_clues_on: str = "clues: on"
     label_clues_off: str = "clues: off"
     label_show_letter: str = "show letter"
+    # Hover hints on the panel's buttons, saying what each one does.
+    label_clues_tip: str = "show the answer's letters, one at a time"
+    label_report_tip: str = "something wrong with this card? let us know"
     label_pick_category: str = "pick a category"
     label_loading: str = "loading..."
     label_all_done: str = "all done! click to start over"

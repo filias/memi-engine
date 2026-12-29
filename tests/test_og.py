@@ -277,7 +277,9 @@ def test_share_button_is_labelled_from_config():
     html = html_of(make_client(label_share="partilhar", label_link_copied="copiado"),
                    "/animals")
     assert 'id="share-btn"' in html
-    assert ">partilhar</button>" in html
+    # Its word for phones; its hint and name for the icon beside the question.
+    assert '<span class="share-label" id="share-label">partilhar</span>' in html
+    assert 'aria-label="partilhar" data-tip="partilhar"' in html
     assert 'linkCopied: "copiado"' in html
 
 
@@ -373,3 +375,11 @@ def test_wikimedia_pictures_are_fetched_at_preview_size(monkeypatch):
         "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg",
         "http://img.test/1280px-X.jpg",
     ]
+
+
+def test_clues_and_report_have_hover_hints():
+    client = make_client(label_clues_tip="as letras", label_report_tip="avisa")
+    html = html_of(client, "/animals")
+    assert re.search(r'id="clue-toggle"[^>]*data-tip="as letras"', html)
+    assert re.search(r'id="report-btn"[^>]*data-tip="avisa"', html)
+    assert '<span class="visually-hidden" id="clue-tip">as letras</span>' in html

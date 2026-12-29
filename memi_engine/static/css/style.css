@@ -1011,6 +1011,31 @@ h1 a,
     width: 100%;
 }
 
+/* Phones: only the share button shows here, under the hint, with its word. */
+.panel-ask {
+    order: 1;
+    display: flex;
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.panel .details,
+#clue-area,
+.controls,
+.panel-foot {
+    order: 2;
+}
+
+.share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.share-btn svg {
+    flex: none;
+}
+
 .panel .reveal-hint {
     width: auto;
     text-align: center;
@@ -1041,6 +1066,48 @@ h1 a,
     align-items: center;
     gap: 0.5rem;
     margin-top: 1rem;
+}
+
+/* Hover hints: what a button does, above it, where a pointer can hover. */
+[data-tip] {
+    position: relative;
+}
+
+@media (hover: hover) {
+    [data-tip]:hover::after,
+    [data-tip]:focus-visible::after {
+        content: attr(data-tip);
+        position: absolute;
+        bottom: calc(100% + 0.4rem);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        width: max-content;
+        max-width: 14rem;
+        padding: 0.3rem 0.55rem;
+        border-radius: 0.4rem;
+        background: var(--tag-bg);
+        color: #fff;
+        font-size: 0.75rem;
+        line-height: 1.35;
+        text-align: left;
+        white-space: normal;
+        pointer-events: none;
+    }
+
+    /* Said once is enough: not again while it says "link copied". */
+    .share-btn.copied::after {
+        display: none;
+    }
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 /* Clues and report, at the bottom of the panel: apart from sharing the card. */
@@ -1306,6 +1373,59 @@ h1 a,
     .game #clue-area {
         text-align: left;
         margin-top: 1.25rem;
+    }
+
+    /* Beside the question, and then the answer: sharing the card, as an icon. */
+    .game .panel-ask {
+        order: 0;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.75rem;
+        margin-top: 0;
+    }
+
+    .game .panel .details,
+    .game #clue-area,
+    .game .controls,
+    .game .panel-foot {
+        order: 0;
+    }
+
+    .game .share-btn {
+        flex: none;
+        justify-content: center;
+        width: 2.1rem;
+        height: 2.1rem;
+        margin-top: 0.1rem;
+        padding: 0;
+        border-radius: 50%;
+    }
+
+    /* The panel's edges clip: hints open inwards from its sides. */
+    .game .share-btn[data-tip]::after {
+        left: auto;
+        right: 0;
+        transform: none;
+    }
+
+    .game .panel-tools [data-tip]::after {
+        left: 0;
+        transform: none;
+    }
+
+    .game .share-btn .share-label {
+        display: none;
+    }
+
+    /* "Link copied": the button opens to say it, then closes again. */
+    .game .share-btn.copied {
+        width: auto;
+        padding: 0 0.8rem;
+        border-radius: 2rem;
+    }
+
+    .game .share-btn.copied .share-label {
+        display: inline;
     }
 
     .game .controls {

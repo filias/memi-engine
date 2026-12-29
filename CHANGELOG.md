@@ -8,8 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - The clues and report buttons sit at the bottom of the panel, above the
-  image credits, apart from the share button and "know more", which stay with
-  the card.
+  image credits.
+- On wide screens the share button is a round icon on the question's line, at
+  its right, and then beside the answer. It opens to say "link copied". On
+  phones, where the panel shows no question, it keeps its word, under the hint.
+
+### Added
+- Hover hints on the share, clues and report buttons, saying what each does.
+  New settings `label_clues_tip` and `label_report_tip` hold the words.
 
 ## [0.15.7] - 2026-12-29
 

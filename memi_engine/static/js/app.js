@@ -445,8 +445,14 @@ function shareCard() {
     // only the picture.
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(url).then(() => {
-        btn.textContent = LABELS.linkCopied;
-        setTimeout(() => { btn.textContent = LABELS.share; }, 2000);
+        // Beside the question the button is only its icon: it opens to say so.
+        const label = document.getElementById('share-label') || btn;
+        label.textContent = LABELS.linkCopied;
+        btn.classList.add('copied');
+        setTimeout(() => {
+            label.textContent = LABELS.share;
+            btn.classList.remove('copied');
+        }, 2000);
     }, () => {});
 }
 
