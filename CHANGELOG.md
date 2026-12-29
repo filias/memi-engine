@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.8] - 2026-12-29
+
 ### Changed
 - The clues and report buttons sit at the bottom of the panel, above the
   image credits.

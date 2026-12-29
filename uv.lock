@@ -317,7 +317,7 @@ wheels = [
 
 [[package]]
 name = "memi-engine"
-version = "0.15.7"
+version = "0.15.8"
 source = { editable = "." }
 dependencies = [
     { name = "flask" },
