@@ -13,6 +13,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its picture: Signal and WhatsApp keep only the picture of a paste and drop
   its link. Pasted, the link becomes the memi card the server draws for it,
   which the friend taps to play. `label_card_copied` is no longer shown.
+- A shared card names its category with the one it sits in,
+  "countries › shapes" rather than "shapes", on the phone's card and the
+  link's preview alike; a long name shrinks to fit beside the card.
+
+### Added
+- `card_category_names`: how a shared card names a category, by its key, for
+  where the automatic name is too long or says too little.
 
 ## [0.15.4] - 2026-12-29
 

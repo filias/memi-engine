@@ -202,6 +202,10 @@ class MemiConfig:
     # {"cultura": "culture", "monumentos": "monuments"}. A segment with no
     # entry shows as itself, as before.
     category_labels: dict[str, str] = field(default_factory=dict)
+    # How a shared card names a category, by its key, where the automatic
+    # name (the category with the one it sits in, "countries › shapes") is
+    # too long or says too little: {"culture:cinema:characters:marvel": "marvel"}.
+    card_category_names: dict[str, str] = field(default_factory=dict)
     # Other languages the game can also be played in, by code: each is a dict
     # of the fields above to use in that language instead — the label_*
     # fields, subtitle, about_html, description, category_intro,

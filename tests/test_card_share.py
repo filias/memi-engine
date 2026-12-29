@@ -217,3 +217,24 @@ def test_share_button_shares_the_card(client):
 def test_the_page_carries_the_card_progress_label(client):
     html = client.get("/").data.decode()
     assert '"card {seen} of {count}"' in html
+
+
+def test_the_card_names_its_category_with_the_one_it_sits_in():
+    from memi_engine.seo import card_category_label
+
+    assert card_category_label("geography:countries:shapes") == "countries › shapes"
+    assert card_category_label("history:people") == "history › people"
+    assert card_category_label("culture:sports:sports") == "sports"
+    assert card_category_label("flags") == "flags"
+    labels = {"countries": "países", "shapes": "formas"}
+    shown = card_category_label("geography:countries:shapes", labels)
+    assert shown == "países › formas"
+
+
+def test_an_edition_can_name_a_category_for_its_cards():
+    from memi_engine.seo import card_category_label
+
+    names = {"culture:cinema:characters:marvel": "marvel"}
+    marvel = card_category_label("culture:cinema:characters:marvel", None, names)
+    dc = card_category_label("culture:cinema:characters:dc", None, names)
+    assert (marvel, dc) == ("marvel", "characters › dc")

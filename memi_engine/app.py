@@ -311,6 +311,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             category_info={
                 key: {
                     "label": seo.category_label(key, cfg.category_labels),
+                    # As the shared card names it: "countries › shapes".
+                    "card": seo.card_category_label(
+                        key, cfg.category_labels, cfg.card_category_names
+                    ),
                     "intro": seo.category_intro(cfg, key, len(_category_items(key))),
                 }
                 for key in registry.get_all()
@@ -628,7 +632,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         cfg = configs[lang]
         data = og.card_preview(
             f"card:{lang}:{key}:{item}", (provider.get_image, item), _site_url(),
-            _card_question(key, lang), seo.category_label(key, cfg.category_labels),
+            _card_question(key, lang),
+            seo.card_category_label(
+                key, cfg.category_labels, cfg.card_category_names
+            ),
             cfg.title, provider.image_outline,
         )
         resp = Response(data, mimetype="image/jpeg")

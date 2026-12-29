@@ -301,7 +301,14 @@ def compose_card(
     _seal(canvas, 820 * s, 70 * s, 300, 6, question, 76)
     draw = ImageDraw.Draw(canvas)
     right, bottom = (WIDTH - 50) * s, (HEIGHT - 50) * s
-    _spaced(draw, (right, bottom), category.upper(), card_font(22 * s), GREY,
+    # A long category ("characters › lord of the rings") shrinks rather than
+    # run under the front card.
+    label, size = category.upper(), 22
+    while size > 14 and (
+        card_font(size * s).getlength(label) + 3 * s * len(label) > 330 * s
+    ):
+        size -= 1
+    _spaced(draw, (right, bottom), label, card_font(size * s), GREY,
             spacing=3 * s, anchor="rs")
     _spaced(draw, (right, bottom - 40 * s), title, card_font(34 * s), INK,
             spacing=3 * s, anchor="rs")

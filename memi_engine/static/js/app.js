@@ -740,9 +740,10 @@ function setCurrent(data) {
     currentItem = data.item || data.name;
     currentShare = data.share || '';
     currentShareCategory = data.share_category || '';
+    const shareInfo = (typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[currentShareCategory]) || {};
     prepareShareFile(data.image, {
         question: data.question || LABELS.whatIsIt,
-        category: ((typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[currentShareCategory]) || {}).label || '',
+        category: shareInfo.card || shareInfo.label || '',
         title: LABELS.title || '',
         outline: !!data.image_outline,
     });

@@ -71,6 +71,27 @@ def category_label(key: str, labels: dict[str, str] | None = None) -> str:
     return (labels or {}).get(segment, segment)
 
 
+def card_category_label(
+    key: str,
+    labels: dict[str, str] | None = None,
+    names: dict[str, str] | None = None,
+) -> str:
+    """The category as a shared card names it: with the one it sits in.
+
+    ``"geography:countries:shapes"`` -> ``"countries › shapes"``, since
+    "shapes" alone doesn't say of what. A category named like the one it sits
+    in says it once (``"culture:sports:sports"`` -> ``"sports"``), and a top
+    category is only itself. ``names`` (the edition's card_category_names)
+    overrides it for any key it lists.
+    """
+    if names and key in names:
+        return names[key]
+    segments = [(labels or {}).get(s, s) for s in key.split(":")]
+    if len(segments) > 1 and segments[-2] != segments[-1]:
+        return f"{segments[-2]} › {segments[-1]}"
+    return segments[-1]
+
+
 # Letters NFKD doesn't decompose into an ASCII base + accent.
 _ASCII_FOLD = str.maketrans(
     {"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "ß": "ss", "đ": "d"}
