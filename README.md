@@ -197,10 +197,15 @@ network. So every answer is cached twice:
 
 And the cache is filled before players ask. Ten seconds after the app starts,
 and then once a day, one worker per edition looks up every card in the
-background, in each of the game's languages, pausing briefly after each card
-that went out to the network. Cards already cached cost nothing, so after the
+background, in each of the game's languages, pausing a second after each card
+that went out to the network. Editions on one server take turns (a lock in
+the temp folder): together they would be too much for Wikimedia.
+
+If Wikimedia answers 429 (too many requests), every lookup to it stops for
+the time it asks (at least a minute) and fails at once meanwhile; the warm-up
+waits. A failed lookup is retried after 5 minutes. Cards already cached cost nothing, so after the
 first run only new or expired cards are fetched. A first run takes a while
-(about 10 minutes for 200 cards in two languages); the game works meanwhile,
+(about 10 minutes for 200 cards in two languages, longer while another edition takes its turn); the game works meanwhile,
 just more slowly on cards not yet cached.
 
 | Variable          | Meaning                                       | Default                                 |

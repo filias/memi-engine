@@ -6,9 +6,10 @@ from memi_engine import images
 
 
 class FakeResponse:
-    def __init__(self, payload, status_code=200):
+    def __init__(self, payload, status_code=200, headers=None):
         self._payload = payload
         self.status_code = status_code
+        self.headers = headers or {}
 
     def json(self):
         return self._payload
@@ -40,8 +41,10 @@ def reset_state():
     images._article_cache.clear()
     images._langlink_cache.clear()
     images._page_text_cache.clear()
+    images._backoff_until.clear()
     saved = images._WIKIPEDIA_LANG
     yield
+    images._backoff_until.clear()
     images._cache.clear()
     images._article_cache.clear()
     images._langlink_cache.clear()
@@ -441,4 +444,42 @@ def test_no_disk_cache_when_turned_off(mock_get, monkeypatch):
 def test_unwritable_disk_cache_is_no_cache(mock_get, monkeypatch, tmp_path):
     monkeypatch.setattr(images, "DATA_CACHE", str(tmp_path / "no" / "such" / "x.db"))
     mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+
+
+# --- Rate limits ---
+
+
+def test_a_429_stops_wikimedia_lookups_for_a_while(mock_get):
+    mock_get["response"] = FakeResponse({}, 429, {"Retry-After": "120"})
+    assert images.get_wikipedia_image("Lion") is None
+    assert 60 < images.backoff_remaining() <= 120
+    mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_article("Lion", "en") is None
+    assert images.get_commons_file_image("Lion.jpg") is None
+    assert len(mock_get["calls"]) == 1  # the others never left
+
+
+def test_backoff_is_at_least_a_minute(mock_get):
+    mock_get["response"] = FakeResponse({}, 429, {"Retry-After": "1"})
+    images.get_wikipedia_image("Lion")
+    assert images.backoff_remaining() > 59
+
+
+def test_lookups_resume_after_the_backoff(mock_get, monkeypatch):
+    mock_get["response"] = FakeResponse({}, 429)
+    images.get_wikipedia_image("Lion")
+    images._backoff_until["wikimedia"] = 0
+    images._cache.clear()
+    mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+
+
+def test_a_failed_lookup_is_retried_within_minutes(mock_get, monkeypatch):
+    mock_get["response"] = FakeResponse({}, status_code=500)
+    images.get_wikipedia_image("Lion")
+    mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_image("Lion") is None  # remembered briefly
+    later = images.time.time() + images._FAILED_TTL + 1
+    monkeypatch.setattr(images.time, "time", lambda: later)
     assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"

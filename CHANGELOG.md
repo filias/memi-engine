@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-29
+
+### Fixed
+- 0.16.0's warm-up ran in every edition on a server at once, and Wikimedia
+  answered with 429 (too many requests) for everything, so cards failed
+  across the games. Now:
+  - One edition warms at a time on a server, at one card a second at most.
+  - On a 429 every lookup to Wikipedia, Wikidata and Commons stops for its
+    `Retry-After` (at least a minute), failing at once instead of asking
+    again; the warm-up waits it out.
+  - A failed or empty lookup is remembered for 5 minutes, not an hour, so a
+    blip doesn't hide a card for long.
+
 ## [0.16.0] - 2026-12-29
 
 ### Changed

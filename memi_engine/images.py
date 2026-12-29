@@ -16,7 +16,7 @@ import tempfile
 import threading
 import time
 from importlib.metadata import version as _pkg_version
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlparse
 
 import requests
 
@@ -88,6 +88,48 @@ THUMB_WIDTH = 1280
 # Simple in-memory cache: {key: (result, timestamp)}
 _cache: dict = {}
 _CACHE_TTL = 3600  # 1 hour
+_FAILED_TTL = 300  # a failed or empty lookup: 5 minutes
+
+
+# --- Being a polite client ---
+#
+# Wikimedia answers 429 to a server that asks too much, and keeps answering it
+# while the asking goes on. On the first 429 every lookup to its sites stops
+# for a while (its Retry-After, at least a minute), failing at once instead.
+_BACKOFF_MIN = 60
+_BACKOFF_DEFAULT = 300
+_backoff_until: dict[str, float] = {}
+
+
+class RateLimited(Exception):
+    """A lookup skipped: the site asked us to slow down."""
+
+
+def _site(url: str) -> str:
+    host = (urlparse(url).hostname or "").lower()
+    if host.endswith(("wikipedia.org", "wikimedia.org", "wikidata.org")):
+        return "wikimedia"
+    return host
+
+
+def backoff_remaining() -> float:
+    """Seconds until Wikimedia may be asked again (0 when it may now)."""
+    return max(0.0, _backoff_until.get("wikimedia", 0.0) - time.time())
+
+
+def _get(url: str, **kwargs):
+    site = _site(url)
+    if time.time() < _backoff_until.get(site, 0.0):
+        raise RateLimited(site)
+    resp = requests.get(url, **kwargs)
+    if getattr(resp, "status_code", 200) == 429:
+        headers = getattr(resp, "headers", None) or {}
+        try:
+            wait = int(headers.get("Retry-After", _BACKOFF_DEFAULT))
+        except (TypeError, ValueError):
+            wait = _BACKOFF_DEFAULT
+        _backoff_until[site] = time.time() + max(wait, _BACKOFF_MIN)
+    return resp
 
 
 # What Wikipedia, Wikidata and Commons said about each card, kept on disk too:
@@ -163,6 +205,11 @@ def _cached(key: str, fn):
     result = fn()
     if isinstance(result, dict):
         _store_put(disk_key, result)
+    else:
+        # Nothing found, or the lookup failed: try again in a few minutes,
+        # not an hour, so a blip (or a 429) doesn't hide a card for long.
+        _cache[key] = (result, now - _CACHE_TTL + _FAILED_TTL)
+        return result
     _cache[key] = (result, now)
     if len(_cache) > 5000:
         cutoff = now - _CACHE_TTL
@@ -182,7 +229,7 @@ def get_wikipedia_image(title: str) -> dict | None:
 
 def _fetch_wikipedia_image(title):
     try:
-        resp = requests.get(
+        resp = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -221,7 +268,7 @@ def get_wikipedia_file_image(filename: str) -> dict | None:
 
 def _fetch_wikipedia_file_image(filename):
     try:
-        resp = requests.get(
+        resp = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -257,7 +304,7 @@ def get_wikipedia_description(title: str) -> str:
 
 def _fetch_wikipedia_description(title):
     try:
-        resp = requests.get(
+        resp = _get(
             f"https://{_WIKIPEDIA_LANG}.wikipedia.org/api/rest_v1/page/summary/{title}",
             headers=HEADERS,
             timeout=5,
@@ -315,7 +362,7 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
         _article_cache[key] = article
         return article
     try:
-        resp = requests.get(
+        resp = _get(
             f"https://{lang}.wikipedia.org/w/api.php",
             params={
                 "action": "query",
@@ -350,7 +397,7 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
         qid = page.get("pageprops", {}).get("wikibase_item")
         coords = None
         if qid:
-            resp = requests.get(
+            resp = _get(
                 "https://www.wikidata.org/w/api.php",
                 params={
                     "action": "wbgetclaims",
@@ -391,7 +438,7 @@ def _redirect_entry(page_title: str, lang: str, name: str, fragment: str):
     text = _page_text_cache.get(key)
     if text is None:
         try:
-            resp = requests.get(
+            resp = _get(
                 f"https://{lang}.wikipedia.org/w/api.php",
                 params={
                     "action": "query",
@@ -505,7 +552,7 @@ def wikipedia_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
         _langlink_cache[key] = stored.get("title")
         return stored.get("title")
     try:
-        resp = requests.get(
+        resp = _get(
             f"https://{from_lang}.wikipedia.org/w/api.php",
             params={
                 "action": "query",
@@ -617,7 +664,7 @@ def get_commons_file_image(filename: str) -> dict | None:
 
 def _fetch_commons_file_image(filename):
     try:
-        resp = requests.get(
+        resp = _get(
             "https://commons.wikimedia.org/w/api.php",
             params={
                 "action": "query",
@@ -665,7 +712,7 @@ def _fetch_tmdb_image(title, image_type="backdrop"):
         return None
     search_term = title.split("(")[0].strip()
     try:
-        resp = requests.get(
+        resp = _get(
             "https://api.themoviedb.org/3/search/movie",
             params={"query": search_term},
             headers={**HEADERS, "Authorization": f"Bearer {TMDB_API_KEY}"},
@@ -705,7 +752,7 @@ def _fetch_tmdb_tv_image(title, image_type="backdrop"):
         return None
     search_term = title.split("(")[0].strip()
     try:
-        resp = requests.get(
+        resp = _get(
             "https://api.themoviedb.org/3/search/tv",
             params={"query": search_term},
             headers={**HEADERS, "Authorization": f"Bearer {TMDB_API_KEY}"},
@@ -745,7 +792,7 @@ def get_fandom_image(title: str, wiki: str) -> dict | None:
 def _fetch_fandom_image(title, wiki):
     clean = title.split("(")[0].strip().replace(" ", "_")
     try:
-        resp = requests.get(
+        resp = _get(
             f"https://{wiki}.fandom.com/api.php",
             params={"action": "imageserving", "wisTitle": clean, "format": "json"},
             headers=HEADERS,
@@ -773,7 +820,7 @@ def get_dino_image(name: str) -> dict | None:
 
 def _fetch_dino_image(name):
     try:
-        resp = requests.get(
+        resp = _get(
             "https://commons.wikimedia.org/w/api.php",
             params={
                 "action": "query",
@@ -810,7 +857,7 @@ def _fetch_dino_image(name):
 def get_river_map(title: str) -> dict | None:
     """Find a river map/basin image from Wikipedia."""
     try:
-        resp = requests.get(
+        resp = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -849,7 +896,7 @@ def get_river_map(title: str) -> dict | None:
                 break
         if not chosen:
             chosen = map_files[0]
-        resp2 = requests.get(
+        resp2 = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -883,7 +930,7 @@ def get_country_shape(country: str) -> dict | None:
 def _fetch_country_shape(country):
     filename = f"File:{country} (orthographic projection).svg"
     try:
-        resp = requests.get(
+        resp = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -913,7 +960,7 @@ def get_grays_anatomy_image(title: str) -> dict | None:
     """Search Commons for a Gray's Anatomy illustration."""
     try:
         search_term = title.split("(")[0].strip()
-        resp = requests.get(
+        resp = _get(
             "https://commons.wikimedia.org/w/api.php",
             params={
                 "action": "query",
@@ -944,7 +991,7 @@ def get_grays_anatomy_image(title: str) -> dict | None:
 def get_bone_image(bone_id: str) -> dict | None:
     """Fetch a bone image from the Bones API."""
     try:
-        resp = requests.get(
+        resp = _get(
             f"{BONES_API_URL}/bones/{bone_id}", headers=HEADERS, timeout=10
         )
         if resp.status_code != 200:
@@ -974,7 +1021,7 @@ def get_album_cover(album_name: str, mbid: str | None) -> dict | None:
 def get_logo_image(title: str) -> dict | None:
     """Search a Wikipedia article for logo images."""
     try:
-        resp = requests.get(
+        resp = _get(
             _wiki_api(),
             params={
                 "action": "query",
@@ -1007,7 +1054,7 @@ def get_logo_image(title: str) -> dict | None:
                 break
         if not logo_file:
             logo_file = logo_files[0]
-        resp2 = requests.get(
+        resp2 = _get(
             _wiki_api(),
             params={
                 "action": "query",

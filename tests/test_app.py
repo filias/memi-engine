@@ -527,3 +527,17 @@ def test_versioned_static_files_are_kept_for_good(client):
     assert "immutable" in resp.headers["Cache-Control"]
     plain = client.get("/static/js/app.js")
     assert "immutable" not in plain.headers.get("Cache-Control", "")
+
+
+def test_warm_up_waits_out_a_rate_limit(monkeypatch):
+    from memi_engine import app as app_module
+    from memi_engine import images
+
+    waits = []
+    remaining = iter([30.0, 0.0, 0.0])
+    monkeypatch.setattr(images, "backoff_remaining", lambda: next(remaining, 0.0))
+    monkeypatch.setattr(app_module.time, "sleep", waits.append)
+    register(StaticProvider())
+    config = MemiConfig()
+    app_module.warm_up(config, {"en": config}, "en", pause=0)
+    assert waits == [30.0]

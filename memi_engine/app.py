@@ -930,7 +930,7 @@ def _collect_filters() -> dict:
 WARM_UP = os.environ.get("MEMI_WARM_UP", "1") != "0"
 WARM_UP_DELAY = 10  # let the workers take their first requests
 WARM_UP_EVERY = 86400
-WARM_UP_PAUSE = 0.2  # a polite pace for Wikimedia's APIs
+WARM_UP_PAUSE = 1.0  # a polite pace for Wikimedia's APIs
 
 
 def _start_warm_up(config, configs, base_lang) -> None:
@@ -944,10 +944,19 @@ def _start_warm_up(config, configs, base_lang) -> None:
     except OSError:
         return
 
+    # And one edition at a time on a server: all of them warming at once
+    # is enough for Wikimedia to refuse the server (429) for everything.
+    server_lock_path = os.path.join(tempfile.gettempdir(), "memi-warm.lock")
+
     def run():
         time.sleep(WARM_UP_DELAY)
         while True:
-            warm_up(config, configs, base_lang)
+            try:
+                with open(server_lock_path, "w") as server_lock:
+                    fcntl.flock(server_lock, fcntl.LOCK_EX)  # wait our turn
+                    warm_up(config, configs, base_lang)
+            except OSError:
+                pass
             time.sleep(WARM_UP_EVERY)
 
     thread = threading.Thread(target=run, name="memi-warm-up", daemon=True)
@@ -966,6 +975,10 @@ def warm_up(config, configs, base_lang, pause: float = WARM_UP_PAUSE) -> int:
         for item in list(provider.items):
             if item in _excluded_items:
                 continue
+            # Asked to slow down: wait it out rather than ask again.
+            wait = images.backoff_remaining()
+            if wait:
+                time.sleep(wait)
             started = time.monotonic()
             for lang in configs:
                 token = images.use_details_lang(lang if lang != base_lang else None)
