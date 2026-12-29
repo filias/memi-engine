@@ -22,9 +22,16 @@ from urllib.parse import quote, unquote, urlparse
 import requests
 
 _VERSION = _pkg_version("memi-engine")
-HEADERS = {
-    "User-Agent": f"memi-engine/{_VERSION} (https://memi.click; memi@memi.click)"
-}
+# Wikimedia asks every client to say who it is and how to reach its owner:
+# the site, and MEMI_CONTACT (an email) when the server sets one. Kept out of
+# the code, which is public.
+def user_agent(contact: str = "") -> str:
+    contact = contact.strip()
+    about = "https://world.memi.games" + (f"; {contact}" if contact else "")
+    return f"memi-engine/{_VERSION} ({about})"
+
+
+HEADERS = {"User-Agent": user_agent(os.environ.get("MEMI_CONTACT", ""))}
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 BONES_API_URL = os.environ.get("BONES_API_URL", "http://127.0.0.1:8081")
 
@@ -279,6 +286,57 @@ def _fetch_wikipedia_image(title):
     except Exception:
         pass
     return None
+
+
+def find_wikipedia_image(query: str, lang: str | None = None) -> dict | None:
+    """The lead image of the Wikipedia article ``query`` names, more forgiving.
+
+    Unlike :func:`get_wikipedia_image` it follows redirects, and when the
+    title has no picture it takes the first search result's: natural names
+    ("Wawel Cathedral", "Lake Gaube") land on their article. ``lang`` picks
+    the Wikipedia edition (default: the configured one).
+    """
+    lang = lang or _WIKIPEDIA_LANG
+    return _cached(
+        f"wp_find:{lang}:{query}", lambda: _fetch_found_image(query, lang)
+    )
+
+
+def _fetch_found_image(query, lang):
+    def fetch(extra):
+        resp = _get(
+            f"https://{lang}.wikipedia.org/w/api.php",
+            params={
+                "action": "query",
+                "format": "json",
+                "prop": "pageimages",
+                "piprop": "thumbnail",
+                "pithumbsize": THUMB_WIDTH,
+                "redirects": 1,
+                **extra,
+            },
+            headers=HEADERS,
+            timeout=10,
+        )
+        resp.raise_for_status()
+        for page in resp.json().get("query", {}).get("pages", {}).values():
+            thumb = page.get("thumbnail", {}).get("source")
+            if thumb:
+                title = page.get("title", query)
+                slug = quote(title.replace(" ", "_"))
+                return {
+                    "name": title,
+                    "image": thumb,
+                    "url": f"https://{lang}.wikipedia.org/wiki/{slug}",
+                }
+        return None
+
+    try:
+        return fetch({"titles": query}) or fetch(
+            {"generator": "search", "gsrsearch": query, "gsrlimit": 1}
+        )
+    except Exception:
+        return None
 
 
 def get_wikipedia_file_image(filename: str) -> dict | None:

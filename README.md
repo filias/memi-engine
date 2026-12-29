@@ -175,7 +175,8 @@ class Countries(CategoryProvider):
 `memi_engine.images` resolves item names to image URLs. Providers call these
 from `get_image`:
 
-`get_wikipedia_image`, `get_wikipedia_file_image`, `get_commons_file_image`,
+`get_wikipedia_image`, `find_wikipedia_image` (follows redirects, falls back
+to a search, any Wikipedia edition), `get_wikipedia_file_image`, `get_commons_file_image`,
 `get_tmdb_image`, `get_tmdb_tv_image`, `get_fandom_image`, `get_country_shape`,
 `get_album_cover`, `get_logo_image`, and more.
 
@@ -215,6 +216,14 @@ just more slowly on cards not yet cached.
 | `MEMI_DATA_CACHE` | The disk cache's file; `""` turns it off.     | `memi-data.sqlite` in the temp folder   |
 | `MEMI_WARM_UP`    | `0` turns the background warm-up off.         | on                                      |
 | `MEMI_OG_CACHE`   | The folder drawn link previews are kept in.   | `memi-og` in the temp folder            |
+
+**Who's asking.** Every request says who it is, as Wikimedia asks:
+`memi-engine/<version> (https://world.memi.games)`. Set **`MEMI_CONTACT`** on
+the server to an email Wikimedia can write to before it blocks anyone; it is
+added to that line and stays out of the code. Editions should fetch through
+these helpers rather than with `requests` of their own: only these share the
+cache, the warm-up and the pause after a 429, and a server refused is refused
+for every edition on it.
 
 ## `MemiConfig`
 

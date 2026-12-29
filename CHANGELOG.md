@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-29
+
+### Added
+- `images.find_wikipedia_image(query, lang=None)`: the lead image of the
+  article a name lands on, following redirects and falling back to a search,
+  in any Wikipedia edition. Cached like the rest, so editions that looked
+  pictures up with `requests` of their own can use it instead.
+- `MEMI_CONTACT`: an email for the User-Agent, set on the server rather than
+  in the code.
+
+### Changed
+- The User-Agent is `memi-engine/<version> (https://world.memi.games)`, plus
+  `MEMI_CONTACT` when set. It named an address no one reads.
+
 ## [0.16.3] - 2026-12-29
 
 ### Fixed

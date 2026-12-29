@@ -508,3 +508,63 @@ def test_unpaced_requests_never_wait(mock_get, monkeypatch):
     images.get_wikipedia_image("Lion")
     images.get_wikipedia_image("Tiger")
     assert slept == []
+
+
+# --- Who we say we are ---
+
+
+def test_user_agent_names_the_engine_and_the_site():
+    ua = images.user_agent()
+    assert ua.startswith("memi-engine/")
+    assert ua.endswith("(https://world.memi.games)")
+    assert "@" not in images.HEADERS["User-Agent"]  # no address in public code
+
+
+def test_user_agent_adds_the_servers_contact():
+    ua = images.user_agent(" someone@example.org ")
+    assert ua.endswith("(https://world.memi.games; someone@example.org)")
+
+
+def test_every_request_says_who_we_are(mock_get):
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    images.find_wikipedia_image("Lion", "pl")
+    assert all(c["headers"] is images.HEADERS for c in mock_get["calls"])
+
+
+# --- find_wikipedia_image ---
+
+
+def test_find_follows_redirects_in_the_chosen_edition(mock_get):
+    mock_get["response"] = FakeResponse(_PAGE)
+    result = images.find_wikipedia_image("Lions", "pl")
+    call = mock_get["calls"][0]
+    assert call["url"] == "https://pl.wikipedia.org/w/api.php"
+    assert call["params"]["redirects"] == 1
+    assert result == {
+        "name": "Lion",
+        "image": "http://img/lion.jpg",
+        "url": "https://pl.wikipedia.org/wiki/Lion",
+    }
+
+
+def test_find_falls_back_to_a_search(monkeypatch):
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(kwargs["params"])
+        if "gsrsearch" in kwargs["params"]:
+            return FakeResponse(_PAGE)
+        return FakeResponse({"query": {"pages": {"1": {"title": "Lake Gaube"}}}})
+
+    monkeypatch.setattr(images.requests, "get", fake_get)
+    assert images.find_wikipedia_image("Lake Gaube", "fr")["image"] == "http://img/lion.jpg"
+    assert calls[1]["gsrsearch"] == "Lake Gaube"
+
+
+def test_find_is_cached_per_edition(mock_get):
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.find_wikipedia_image("Lion", "pl")
+    images.find_wikipedia_image("Lion", "pl")
+    images.find_wikipedia_image("Lion", "es")
+    assert len(mock_get["calls"]) == 2
