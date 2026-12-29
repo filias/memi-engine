@@ -112,11 +112,14 @@
             </div>
             <div class="controls">
                 <a class="more-link" id="more-link" target="_blank" rel="noopener" style="display:none">{{ config.label_more }} &rarr;</a>
-                <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
-                <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
                 <button id="share-btn" class="bottom-btn" type="button" onclick="shareCard()" hidden>{{ config.label_share }}</button>
             </div>
             <div class="panel-foot">
+                {#- Settings and upkeep, apart from what is done with the card. #}
+                <div class="panel-tools">
+                    <button id="clue-toggle" class="bottom-btn" onclick="toggleClueMode()">{{ config.label_clues_off }}</button>
+                    <button id="report-btn" class="bottom-btn" onclick="reportItem()" style="display:none;">{{ config.label_report }}</button>
+                </div>
                 {% for footer_id, footer_html in config.footers.items() %}
                 <footer id="{{ footer_id }}-footer" class="site-footer" style="display:none">
                     {{ footer_html | safe }}

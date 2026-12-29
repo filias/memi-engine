@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The clues and report buttons sit at the bottom of the panel, above the
+  image credits, apart from the share button and "know more", which stay with
+  the card.
+
 ## [0.15.7] - 2026-12-29
 
 ### Fixed
