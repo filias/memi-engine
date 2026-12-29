@@ -399,6 +399,16 @@ function bareLink(url) {
     return url.replace(/^https?:\/\//, '');
 }
 
+// Ask the server to draw the card's link preview now, while the link is on
+// its way to the chat: WhatsApp and Signal give up on a preview that takes
+// more than a few seconds, and drawing one means fetching its picture first.
+function warmPreview(slug, code) {
+    const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
+    const lang = prefix ? '?l=' + encodeURIComponent(prefix.replace(/^\//, '')) : '';
+    const url = window.location.origin + '/og/c/' + encodeURIComponent(slug) + '/' + code + '.jpg' + lang;
+    try { fetch(url, { priority: 'low' }).catch(() => {}); } catch (e) { /* old browsers */ }
+}
+
 function shareCard() {
     const btn = document.getElementById('share-btn');
     let url = window.location.origin + window.location.pathname;
@@ -410,6 +420,7 @@ function shareCard() {
         const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
         url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
     }
+    if (currentShare && slug) warmPreview(slug, currentShare);
     // The share sheet on phones and tablets only. Computers have one too
     // (Chrome and Safari on a Mac), but its Copy keeps only the picture file,
     // which chat apps paste twice and without the link: there the link is

@@ -303,3 +303,73 @@ def test_category_preview_draws_preview_items_first(fake_downloads):
 def test_drawing_stops_once_the_grid_is_full(fake_downloads):
     make_client().get("/og/animals.jpg")
     assert len(fake_downloads) == og.ROUND
+
+
+# --- A shared card's preview, kept on disk ---
+
+
+def _card(calls):
+    def get_image(item):
+        calls.append(item)
+        return {"name": item, "image": f"http://img.test/{item}.png"}
+    return (get_image, "Chad")
+
+
+def _draw(candidate):
+    return og.card_preview("card:en:flags:Chad", candidate, "https://a.test",
+                           "what is it?", "flags", "memi world")
+
+
+def test_a_drawn_card_is_kept_on_disk_for_every_worker(fake_downloads):
+    calls = []
+    first = _draw(_card(calls))
+    og.clear_cache()  # another worker, or after a restart
+    assert _draw(_card(calls)) == first
+    assert calls == ["Chad"]
+
+
+def test_the_disk_copy_is_drawn_again_after_a_day(fake_downloads, monkeypatch):
+    calls = []
+    _draw(_card(calls))
+    og.clear_cache()
+    monkeypatch.setattr(og, "DISK_TTL", -1)
+    _draw(_card(calls))
+    assert calls == ["Chad", "Chad"]
+
+
+def test_another_site_does_not_get_this_ones_card(fake_downloads):
+    calls = []
+    _draw(_card(calls))
+    og.clear_cache()
+    og.card_preview("card:en:flags:Chad", _card(calls), "https://b.test",
+                    "what is it?", "flags", "memi world")
+    assert calls == ["Chad", "Chad"]
+
+
+def test_a_card_without_its_picture_is_not_kept_on_disk(monkeypatch):
+    monkeypatch.setattr(og, "_download", lambda url: None)
+    calls = []
+    _draw(_card(calls))
+    og.clear_cache()
+    _draw(_card(calls))
+    assert calls == ["Chad", "Chad"]
+
+
+def test_wikimedia_pictures_are_fetched_at_preview_size(monkeypatch):
+    seen = []
+
+    class Resp:
+        status_code = 404
+        content = b""
+
+    def fake_get(url, **kw):
+        seen.append(url)
+        return Resp()
+
+    monkeypatch.setattr(og.requests, "get", fake_get)
+    og._download("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1280px-X.jpg")
+    og._download("http://img.test/1280px-X.jpg")
+    assert seen == [
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg",
+        "http://img.test/1280px-X.jpg",
+    ]

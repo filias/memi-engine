@@ -16,9 +16,11 @@ same way it plays.
 from __future__ import annotations
 
 import functools
+import hashlib
 import io
 import os
 import random
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -51,6 +53,47 @@ Candidate = tuple[Callable[[str], dict | None], str]
 _cache: dict[str, tuple[bytes | None, float]] = {}
 _lock = threading.Lock()
 
+# Drawn card previews also go to disk, where every worker of the site finds
+# them and a restart doesn't lose them. Chat apps (WhatsApp, Signal) give up
+# on a preview that takes more than a few seconds, and drawing one from cold
+# means fetching its picture. MEMI_OG_CACHE names the folder; kept a day, so
+# a card whose picture an edition changes is drawn again by the next day.
+DISK_CACHE = os.environ.get(
+    "MEMI_OG_CACHE", os.path.join(tempfile.gettempdir(), "memi-og")
+)
+DISK_TTL = 86400
+# Wikimedia's thumbnails come at set widths. The card's picture is drawn about
+# 600 pixels wide, so the 960 one is plenty, and a third the size of 1280.
+_WIKIMEDIA_THUMB = "/1280px-"
+_PREVIEW_THUMB = "/960px-"
+
+
+def _disk_path(key: str) -> str:
+    name = hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+    return os.path.join(DISK_CACHE, name + ".jpg")
+
+
+def _disk_get(key: str) -> bytes | None:
+    path = _disk_path(key)
+    try:
+        if time.time() - os.path.getmtime(path) > DISK_TTL:
+            return None
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _disk_put(key: str, data: bytes) -> None:
+    try:
+        os.makedirs(DISK_CACHE, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=DISK_CACHE, suffix=".part")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, _disk_path(key))  # whole or not at all, for the other workers
+    except OSError:
+        pass
+
 
 def pick(seed: str, items: Sequence, n: int = CANDIDATES, first=()) -> list:
     """``n`` of ``items`` in an order that depends only on ``seed``.
@@ -67,6 +110,8 @@ def pick(seed: str, items: Sequence, n: int = CANDIDATES, first=()) -> list:
 def _download(url: str) -> Image.Image | None:
     if not url or url.split("?")[0].lower().endswith(".svg"):
         return None
+    if "wikimedia.org/" in url and _WIKIMEDIA_THUMB in url:
+        url = url.replace(_WIKIMEDIA_THUMB, _PREVIEW_THUMB, 1)
     try:
         resp = requests.get(url, headers=images.HEADERS, timeout=8)
         if resp.status_code != 200 or len(resp.content) > MAX_BYTES:
@@ -337,10 +382,20 @@ def card_preview(
         cached = _cache.get(cache_key)
     if cached and (cached[0] is not None or time.time() - cached[1] < RETRY_AFTER):
         return cached[0] or compose_card(None, question, category, title)
+    # On disk by everything the drawing shows, and the site: editions on one
+    # server share the folder.
+    disk_key = "\0".join((base_url, cache_key, question, category, title))
+    data = _disk_get(disk_key)
+    if data is not None:
+        with _lock:
+            _cache[cache_key] = (data, time.time())
+        return data
     picture = _picture(candidate, base_url)
     data = compose_card(picture, question, category, title, outline)
     with _lock:
         _cache[cache_key] = (data if picture is not None else None, time.time())
+    if picture is not None:
+        _disk_put(disk_key, data)
     return data
 
 

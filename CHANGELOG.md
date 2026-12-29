@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-29
+
+### Fixed
+- A shared card's link preview no longer fails in WhatsApp and Signal, which
+  give up on a preview that takes more than a few seconds. The share button
+  asks the server to draw the preview while the link is on its way to the
+  chat; drawn previews are kept on disk (`MEMI_OG_CACHE`, a day), where every
+  worker finds them and a restart doesn't lose them; and a Wikimedia picture
+  is fetched at 960 pixels, plenty for the preview, not 1280.
+
 ## [0.15.6] - 2026-12-29
 
 ### Changed
