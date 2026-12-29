@@ -480,3 +480,50 @@ def test_old_comma_joined_seen_still_works():
     client = create_app(MemiConfig()).test_client()
     resp = client.get("/api/random?cats=demo:commas&seen=Colosseum,Other")
     assert resp.get_json()["item"] == "Pantheon, Rome"
+
+
+# --- Speed: warm-up and static caching ---
+
+
+def test_warm_up_looks_up_every_card_once_per_language():
+    from memi_engine.app import warm_up
+
+    seen = []
+
+    class Counting(StaticProvider):
+        def get_image(self, item):
+            seen.append(("image", item))
+            return super().get_image(item)
+
+        def get_details(self, item):
+            seen.append(("details", item))
+            return None
+
+    register(Counting())
+    config = MemiConfig(layout="enriched")
+    configs = {"en": config, "pt": config}
+    assert warm_up(config, configs, "en", pause=0) == 3
+    assert seen.count(("image", "Alpha")) == 1
+    assert seen.count(("details", "Alpha")) == 2
+
+
+def test_warm_up_carries_on_past_a_failing_card():
+    from memi_engine.app import warm_up
+
+    class Flaky(StaticProvider):
+        def get_image(self, item):
+            if item == "Alpha":
+                raise RuntimeError("Wikipedia said no")
+            return super().get_image(item)
+
+    register(Flaky())
+    config = MemiConfig()
+    assert warm_up(config, {"en": config}, "en", pause=0) == 3
+
+
+def test_versioned_static_files_are_kept_for_good(client):
+    resp = client.get("/static/js/app.js?v=abc123")
+    assert "max-age=31536000" in resp.headers["Cache-Control"]
+    assert "immutable" in resp.headers["Cache-Control"]
+    plain = client.get("/static/js/app.js")
+    assert "immutable" not in plain.headers.get("Cache-Control", "")

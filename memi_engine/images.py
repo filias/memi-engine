@@ -8,8 +8,12 @@ resolve item names to image URLs.
 from __future__ import annotations
 
 import contextvars
+import json
 import os
 import re
+import sqlite3
+import tempfile
+import threading
 import time
 from importlib.metadata import version as _pkg_version
 from urllib.parse import quote, unquote
@@ -86,6 +90,63 @@ _cache: dict = {}
 _CACHE_TTL = 3600  # 1 hour
 
 
+# What Wikipedia, Wikidata and Commons said about each card, kept on disk too:
+# shared by a server's workers and its editions, and still there after a
+# deploy restarts them, so a card is three slow lookups once rather than once
+# an hour in every worker. MEMI_DATA_CACHE names the file ("" turns it off).
+# Found answers only, for two weeks: a failed lookup is tried again.
+DATA_CACHE = os.environ.get(
+    "MEMI_DATA_CACHE", os.path.join(tempfile.gettempdir(), "memi-data.sqlite")
+)
+DATA_TTL = 14 * 86400
+_MISSING = object()
+_db_local = threading.local()
+
+
+def _db() -> sqlite3.Connection | None:
+    """This thread's connection to the disk cache, or ``None`` when it's off."""
+    if not DATA_CACHE:
+        return None
+    if getattr(_db_local, "path", None) != DATA_CACHE:
+        conn = sqlite3.connect(DATA_CACHE, timeout=2)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS cache"
+            " (key TEXT PRIMARY KEY, value TEXT NOT NULL, ts REAL NOT NULL)"
+        )
+        _db_local.conn, _db_local.path = conn, DATA_CACHE
+    return _db_local.conn
+
+
+def _store_get(key: str):
+    """The disk cache's fresh answer for ``key``, or ``_MISSING``."""
+    try:
+        conn = _db()
+        row = conn and conn.execute(
+            "SELECT value, ts FROM cache WHERE key = ?", (key,)
+        ).fetchone()
+    except (sqlite3.Error, OSError):
+        return _MISSING
+    if not row or time.time() - row[1] > DATA_TTL:
+        return _MISSING
+    return json.loads(row[0])
+
+
+def _store_put(key: str, value) -> None:
+    """Keep ``value`` on disk; a cache that can't be written is no cache."""
+    try:
+        data = json.dumps(value)
+        conn = _db()
+        if conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO cache (key, value, ts) VALUES (?, ?, ?)",
+                (key, data, time.time()),
+            )
+            conn.commit()
+    except (TypeError, ValueError, sqlite3.Error, OSError):
+        pass
+
+
 def _cached(key: str, fn):
     """Return cached result or call fn() and cache it."""
     now = time.time()
@@ -93,7 +154,15 @@ def _cached(key: str, fn):
         result, ts = _cache[key]
         if now - ts < _CACHE_TTL:
             return dict(result) if isinstance(result, dict) else result
+    # Some lookups ask the configured Wikipedia edition: each edition's own.
+    disk_key = f"{_WIKIPEDIA_LANG}|{key}"
+    result = _store_get(disk_key)
+    if isinstance(result, dict):
+        _cache[key] = (result, now)
+        return dict(result)
     result = fn()
+    if isinstance(result, dict):
+        _store_put(disk_key, result)
     _cache[key] = (result, now)
     if len(_cache) > 5000:
         cutoff = now - _CACHE_TTL
@@ -237,6 +306,14 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
     key = (title, lang)
     if key in _article_cache:
         return _article_cache[key]
+    disk_key = f"article|{lang}|{title}"
+    stored = _store_get(disk_key)
+    if isinstance(stored, dict):
+        coords = stored.get("coords")
+        article = {"intro": stored.get("intro", ""),
+                   "coords": tuple(coords) if coords else None}
+        _article_cache[key] = article
+        return article
     try:
         resp = requests.get(
             f"https://{lang}.wikipedia.org/w/api.php",
@@ -292,6 +369,7 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
     except Exception:
         return None
     article = {"intro": intro, "coords": coords}
+    _store_put(disk_key, article)
     if len(_article_cache) >= _ARTICLE_CACHE_MAX:
         _article_cache.clear()
     _article_cache[key] = article
@@ -421,6 +499,11 @@ def wikipedia_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
     key = (title, from_lang, to_lang)
     if key in _langlink_cache:
         return _langlink_cache[key]
+    disk_key = f"langlink|{from_lang}|{to_lang}|{title}"
+    stored = _store_get(disk_key)
+    if isinstance(stored, dict):
+        _langlink_cache[key] = stored.get("title")
+        return stored.get("title")
     try:
         resp = requests.get(
             f"https://{from_lang}.wikipedia.org/w/api.php",
@@ -441,6 +524,7 @@ def wikipedia_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
         return None
     links = page.get("langlinks") or []
     found = links[0].get("*") if links else None
+    _store_put(disk_key, {"title": found})
     if len(_langlink_cache) >= _ARTICLE_CACHE_MAX:
         _langlink_cache.clear()
     _langlink_cache[key] = found

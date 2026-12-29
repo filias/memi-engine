@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- A new card no longer waits seconds on Wikipedia, Wikidata and Commons. What
+  they answer (pictures, article openings, coordinates, other-language titles)
+  is kept for two weeks in a disk cache, `MEMI_DATA_CACHE` (a SQLite file in
+  the system's temporary folder; `""` turns it off). The cache is shared by
+  a server's workers and editions and survives deploys. Failed lookups are
+  not kept.
+- After the app starts, and again every day, one worker per edition looks up
+  every card in the background, in each of the game's languages, so the
+  cache is ready before players ask. `MEMI_WARM_UP=0` turns it off.
+- Versioned static files (`?v=<release>`) are sent with a one-year
+  `immutable` Cache-Control, so returning players don't download them again.
+
 ## [0.15.9] - 2026-12-29
 
 ### Added

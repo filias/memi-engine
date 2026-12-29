@@ -373,3 +373,72 @@ def test_details_lang_takes_the_primary_subtag():
     images.set_details_lang(None)
     assert images._DETAILS_LANG is None
     images._DETAILS_LANG = saved
+
+
+# --- The disk cache (shared by workers, kept across restarts) ---
+
+
+def _forget_memory():
+    """What a fresh worker knows: nothing but the disk cache."""
+    images._cache.clear()
+    images._article_cache.clear()
+    images._langlink_cache.clear()
+    images._db_local.__dict__.clear()
+
+
+def test_image_lookup_survives_a_restart(mock_get):
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    _forget_memory()
+    mock_get["response"] = FakeResponse({}, status_code=500)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+    assert len(mock_get["calls"]) == 1
+
+
+def test_disk_cache_is_per_wikipedia_edition(mock_get):
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    _forget_memory()
+    images.set_wikipedia_lang("pt")
+    images.get_wikipedia_image("Lion")
+    assert len(mock_get["calls"]) == 2
+
+
+def test_failed_image_lookup_is_not_kept_on_disk(mock_get):
+    mock_get["response"] = FakeResponse({}, status_code=500)
+    assert images.get_wikipedia_image("Lion") is None
+    _forget_memory()
+    mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+
+
+def test_article_survives_a_restart_with_its_coords(monkeypatch):
+    calls = _article_responses(monkeypatch, "A tower.", (38.69, -9.21))
+    images.get_wikipedia_article("Torre de Belém", "pt")
+    _forget_memory()
+    article = images.get_wikipedia_article("Torre de Belém", "pt")
+    assert article == {"intro": "A tower.", "coords": (38.69, -9.21)}
+    assert len(calls) == 2  # Wikipedia and Wikidata, once
+
+
+def test_langlink_survives_a_restart_even_when_there_is_none(mock_get):
+    mock_get["response"] = FakeResponse({"query": {"pages": {"1": {}}}})
+    assert images.wikipedia_langlink("Lion", "en", "pt") is None
+    _forget_memory()
+    assert images.wikipedia_langlink("Lion", "en", "pt") is None
+    assert len(mock_get["calls"]) == 1
+
+
+def test_no_disk_cache_when_turned_off(mock_get, monkeypatch):
+    monkeypatch.setattr(images, "DATA_CACHE", "")
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    _forget_memory()
+    images.get_wikipedia_image("Lion")
+    assert len(mock_get["calls"]) == 2
+
+
+def test_unwritable_disk_cache_is_no_cache(mock_get, monkeypatch, tmp_path):
+    monkeypatch.setattr(images, "DATA_CACHE", str(tmp_path / "no" / "such" / "x.db"))
+    mock_get["response"] = FakeResponse(_PAGE)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"

@@ -7,10 +7,15 @@ anything about specific categories.
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import logging
 import os
 import random
 import subprocess
+import tempfile
+import threading
+import time
 from urllib.parse import quote
 from xml.sax.saxutils import escape
 
@@ -73,6 +78,12 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
     def static(filename):
         for d in static_dirs:
             if d and os.path.isfile(os.path.join(d, filename)):
+                # The pages ask for ?v=<release>: a new release is a new
+                # address, so a browser may keep this one for good.
+                if request.args.get("v"):
+                    resp = send_from_directory(d, filename, max_age=31536000)
+                    resp.cache_control.immutable = True
+                    return resp
                 return send_from_directory(d, filename)
         return "Not found", 404
 
@@ -854,6 +865,9 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
     def healthz():
         return jsonify({"status": "ok", "categories": len(registry.get_all())})
 
+    if WARM_UP:
+        _start_warm_up(config, configs, base_lang)
+
     return app
 
 
@@ -908,6 +922,69 @@ def _collect_filters() -> dict:
                 if option not in entry["options"]:
                     entry["options"].append(option)
     return filters
+
+
+# Look up every card in the background once the app starts, and again each
+# day, so a player's next card waits on the disk cache (images.DATA_CACHE)
+# rather than on Wikipedia. Off in tests; MEMI_WARM_UP=0 turns it off.
+WARM_UP = os.environ.get("MEMI_WARM_UP", "1") != "0"
+WARM_UP_DELAY = 10  # let the workers take their first requests
+WARM_UP_EVERY = 86400
+WARM_UP_PAUSE = 0.2  # a polite pace for Wikimedia's APIs
+
+
+def _start_warm_up(config, configs, base_lang) -> None:
+    # One worker of an edition warms, the others skip: a lock per edition
+    # (its folder), held for as long as that worker lives.
+    folder = hashlib.sha256(os.getcwd().encode()).hexdigest()[:12]
+    lock_path = os.path.join(tempfile.gettempdir(), f"memi-warm-{folder}.lock")
+    try:
+        lock = open(lock_path, "w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+
+    def run():
+        time.sleep(WARM_UP_DELAY)
+        while True:
+            warm_up(config, configs, base_lang)
+            time.sleep(WARM_UP_EVERY)
+
+    thread = threading.Thread(target=run, name="memi-warm-up", daemon=True)
+    thread._memi_lock = lock  # kept open, and so held, with the thread
+    thread.start()
+
+
+def warm_up(config, configs, base_lang, pause: float = WARM_UP_PAUSE) -> int:
+    """Look up every card's picture and details, in each of the game's languages.
+
+    What's already in the cache costs nothing; returns how many cards were
+    looked at.
+    """
+    done = 0
+    for key, provider in sorted(registry.get_all().items()):
+        for item in list(provider.items):
+            if item in _excluded_items:
+                continue
+            started = time.monotonic()
+            for lang in configs:
+                token = images.use_details_lang(lang if lang != base_lang else None)
+                try:
+                    if lang == base_lang:
+                        provider.get_image(item)
+                    if config.layout == "enriched":
+                        provider.get_details(item)
+                except Exception:
+                    logging.getLogger(__name__).debug(
+                        "warm-up: %s / %s failed", key, item, exc_info=True
+                    )
+                finally:
+                    images.reset_details_lang(token)
+            done += 1
+            # Only a card that went out to Wikipedia waits; cached ones fly.
+            if pause and time.monotonic() - started > 0.05:
+                time.sleep(pause)
+    return done
 
 
 def _load_excluded_items(app):
