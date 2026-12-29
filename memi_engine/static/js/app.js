@@ -20,8 +20,6 @@ let currentShareCategory = '';
 // fetch to draw the link's preview (Fandom turns servers away). Made when the
 // card is dealt, since a share has to start right from the tap.
 let currentShareFile = null;
-// The same card as a PNG, for the clipboard where there's no share sheet.
-let currentSharePng = null;
 let shareFileToken = 0;
 let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
 let currentCats = '';
@@ -375,26 +373,17 @@ function drawShareCard(img, card) {
 function prepareShareFile(src, card) {
     const token = ++shareFileToken;
     currentShareFile = null;
-    currentSharePng = null;
-    const canCopy = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
-    if (!src || !(navigator.canShare || canCopy)) return;
+    if (!src || !navigator.canShare) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';  // a host that doesn't allow it: no file
     img.onload = () => {
         loadCardFont().then(() => {
             if (token !== shareFileToken) return;
             try {
-                const drawn = drawShareCard(img, card);
-                drawn.toBlob(blob => {
+                drawShareCard(img, card).toBlob(blob => {
                     if (!blob || token !== shareFileToken) return;
                     currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
                 }, 'image/jpeg', 0.9);
-                // Clipboards take PNG pictures only.
-                if (canCopy) {
-                    drawn.toBlob(blob => {
-                        if (blob && token === shareFileToken) currentSharePng = blob;
-                    }, 'image/png');
-                }
             } catch (e) {
                 // A picture the page may show but not read back: the link alone.
             }
@@ -423,8 +412,8 @@ function shareCard() {
     }
     // The share sheet on phones and tablets only. Computers have one too
     // (Chrome and Safari on a Mac), but its Copy keeps only the picture file,
-    // which chat apps paste twice and without the link: there the card is
-    // copied straight to the clipboard instead, below.
+    // which chat apps paste twice and without the link: there the link is
+    // copied instead, below.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (navigator.share && touch) {
         const asked = document.getElementById('panel-question').textContent || '';
@@ -439,25 +428,15 @@ function shareCard() {
         navigator.share(data).catch(() => {});
         return;
     }
+    // On a computer: copy the card's link. Pasted into a chat, the app turns
+    // it into the memi card (the server draws it, /og/c/...) that the friend
+    // taps to play. A pasted picture would lose the link: chat apps keep
+    // only the picture.
     if (!navigator.clipboard) return;
-    const copied = label => {
-        btn.textContent = label;
+    navigator.clipboard.writeText(url).then(() => {
+        btn.textContent = LABELS.linkCopied;
         setTimeout(() => { btn.textContent = LABELS.share; }, 2000);
-    };
-    const copyLink = () => navigator.clipboard.writeText(url).then(
-        () => copied(LABELS.linkCopied), () => {});
-    // On a computer: copy the card itself, so pasting into a chat sends the
-    // memi card, with its link to play it.
-    if (currentSharePng && navigator.clipboard.write && window.ClipboardItem) {
-        const item = new ClipboardItem({
-            'image/png': currentSharePng,
-            'text/plain': new Blob([bareLink(url)], { type: 'text/plain' }),
-        });
-        navigator.clipboard.write([item]).then(
-            () => copied(LABELS.cardCopied || LABELS.linkCopied), copyLink);
-        return;
-    }
-    copyLink();
+    }, () => {});
 }
 
 function updateFilters() {

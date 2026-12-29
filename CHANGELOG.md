@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-29
+
+### Changed
+- On a computer the share button copies the card's link again, and no longer
+  its picture: Signal and WhatsApp keep only the picture of a paste and drop
+  its link. Pasted, the link becomes the memi card the server draws for it,
+  which the friend taps to play. `label_card_copied` is no longer shown.
+
 ## [0.15.4] - 2026-12-29
 
 ### Changed
