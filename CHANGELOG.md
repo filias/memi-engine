@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-29
+
+### Changed
+- On a computer with no share sheet, the share button copies the memi card
+  itself, its picture with the card's link as text, so pasting into a chat
+  sends the card instead of leaving it to the chat app to preview the link.
+  The button then says `label_card_copied` ("card copied"); where the
+  clipboard can't take a picture it copies the link, as before.
+
 ## [0.15.0] - 2026-12-28
 
 ### Changed

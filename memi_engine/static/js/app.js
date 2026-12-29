@@ -20,6 +20,8 @@ let currentShareCategory = '';
 // fetch to draw the link's preview (Fandom turns servers away). Made when the
 // card is dealt, since a share has to start right from the tap.
 let currentShareFile = null;
+// The same card as a PNG, for the clipboard where there's no share sheet.
+let currentSharePng = null;
 let shareFileToken = 0;
 let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
 let currentCats = '';
@@ -373,17 +375,26 @@ function drawShareCard(img, card) {
 function prepareShareFile(src, card) {
     const token = ++shareFileToken;
     currentShareFile = null;
-    if (!src || !navigator.canShare) return;
+    currentSharePng = null;
+    const canCopy = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
+    if (!src || !(navigator.canShare || canCopy)) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';  // a host that doesn't allow it: no file
     img.onload = () => {
         loadCardFont().then(() => {
             if (token !== shareFileToken) return;
             try {
-                drawShareCard(img, card).toBlob(blob => {
+                const drawn = drawShareCard(img, card);
+                drawn.toBlob(blob => {
                     if (!blob || token !== shareFileToken) return;
                     currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
                 }, 'image/jpeg', 0.9);
+                // Clipboards take PNG pictures only.
+                if (canCopy) {
+                    drawn.toBlob(blob => {
+                        if (blob && token === shareFileToken) currentSharePng = blob;
+                    }, 'image/png');
+                }
             } catch (e) {
                 // A picture the page may show but not read back: the link alone.
             }
@@ -417,10 +428,25 @@ function shareCard() {
         return;
     }
     if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(url).then(() => {
-        btn.textContent = LABELS.linkCopied;
+    const copied = label => {
+        btn.textContent = label;
         setTimeout(() => { btn.textContent = LABELS.share; }, 2000);
-    }, () => {});
+    };
+    const copyLink = () => navigator.clipboard.writeText(url).then(
+        () => copied(LABELS.linkCopied), () => {});
+    // No share sheet (most computers): copy the card itself, its picture with
+    // the link as text, so pasting into a chat sends the memi card rather
+    // than leaving it to the chat app to make a preview of the link.
+    if (currentSharePng && navigator.clipboard.write && window.ClipboardItem) {
+        const item = new ClipboardItem({
+            'image/png': currentSharePng,
+            'text/plain': new Blob([url], { type: 'text/plain' }),
+        });
+        navigator.clipboard.write([item]).then(
+            () => copied(LABELS.cardCopied || LABELS.linkCopied), copyLink);
+        return;
+    }
+    copyLink();
 }
 
 function updateFilters() {
