@@ -108,6 +108,9 @@ class decorator on the definition.
 | `map_zoom`       | `None`  | Zoom of the details panel's map (enriched layout); `None` = no map. |
 | `map_bounds`     | `None`  | `((lat_min, lat_max), (lon_min, lon_max))` — no map outside it.    |
 | `preview_items`  | `[]`    | Items to draw the category's link preview from, first (see below). |
+| `question`       | `None`  | The panel's question for this category ("which station is it?"); `None` = the game's `label_what_is_it`. |
+| `intro_picture`  | `None`  | `{"src", "href", "alt"}` — a small picture under the category's description (a metro map, say), linking to a larger one. |
+| `translations`   | `{}`    | `{lang: {text: translation}}` — answers, tags, questions and alt texts in the game's other languages. |
 
 **Methods**
 
@@ -169,8 +172,8 @@ class Countries(CategoryProvider):
 
 ## Images
 
-`memi_engine.images` resolves item names to image URLs and caches results
-in-memory. Providers call these from `get_image`:
+`memi_engine.images` resolves item names to image URLs. Providers call these
+from `get_image`:
 
 `get_wikipedia_image`, `get_wikipedia_file_image`, `get_commons_file_image`,
 `get_tmdb_image`, `get_tmdb_tv_image`, `get_fandom_image`, `get_country_shape`,
@@ -182,6 +185,29 @@ Some sources need configuration via environment variables:
 | --------------- | ------------------------------- | ------------------------ |
 | `TMDB_API_KEY`  | `get_tmdb_image` (movies / TV)  | _(unset — TMDB skipped)_ |
 | `BONES_API_URL` | anatomy image service           | `http://127.0.0.1:8081`  |
+
+**Caching.** A card asks Wikipedia, Wikidata and Commons for its picture, its
+article's opening and its coordinates: seconds when they come from the
+network. So every answer is cached twice:
+
+- **in memory**, per worker, for an hour;
+- **on disk**, in a SQLite file shared by every worker and every edition on
+  the server, for two weeks. It survives restarts and deploys. Only found
+  answers are kept, so a lookup that failed is tried again next time.
+
+And the cache is filled before players ask. Ten seconds after the app starts,
+and then once a day, one worker per edition looks up every card in the
+background, in each of the game's languages, pausing briefly after each card
+that went out to the network. Cards already cached cost nothing, so after the
+first run only new or expired cards are fetched. A first run takes a while
+(about 10 minutes for 200 cards in two languages); the game works meanwhile,
+just more slowly on cards not yet cached.
+
+| Variable          | Meaning                                       | Default                                 |
+| ----------------- | --------------------------------------------- | --------------------------------------- |
+| `MEMI_DATA_CACHE` | The disk cache's file; `""` turns it off.     | `memi-data.sqlite` in the temp folder   |
+| `MEMI_WARM_UP`    | `0` turns the background warm-up off.         | on                                      |
+| `MEMI_OG_CACHE`   | The folder drawn link previews are kept in.   | `memi-og` in the temp folder            |
 
 ## `MemiConfig`
 
@@ -361,7 +387,8 @@ per page from the game's own cards (`memi_engine/og.py`, with Pillow):
   unless the instance sets its own `og_image`.
 
 Pictures come from each provider's `get_image`; SVGs (flags as files, maps)
-are skipped. A preview is drawn on its first request and kept in memory. One
+are skipped. A preview is drawn on its first request and kept on disk for a
+day (`MEMI_OG_CACHE`), so every worker serves it at once. One
 with no pictures to draw redirects to `og_image`, or is a 404. Set
 `og_previews=False` to turn all of this off.
 
@@ -415,6 +442,14 @@ gunicorn "yourgame:app"
 Two optional data files are read from the working directory at runtime:
 `excluded_items.txt` (items to hide) and `reported_items.log` (written when
 players report a bad card).
+
+**Speed.** The pages ask for their CSS and JS as `?v=<release>`, and the engine
+sends those with a one-year `immutable` Cache-Control: a new release is a new
+address, so returning players download them once per release. Compression is
+the reverse proxy's job; with Caddy, put `encode zstd gzip` in the site's
+block. The card cache (see [Images](#images)) lives in the system's temp
+folder by default; point `MEMI_DATA_CACHE` elsewhere to keep it across
+reboots.
 
 ## Live examples
 
