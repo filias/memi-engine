@@ -1364,12 +1364,16 @@ h1 a,
 
     /* The details sit flat in the panel; its answer is already the heading. */
     /* A long summary scrolls inside the panel; the buttons under it stay put. */
+    /* A scroll box clips at its edge, and the first letter's top and left
+       (an accent, a glyph drawn past its box) sat right on it: a little room
+       inside, taken back outside, so the text stays where it was. */
     .game .panel .details {
         flex: 0 1 auto;
         min-height: 0;
         overflow-y: auto;
-        margin: 1rem 0 0;
-        padding: 0;
+        width: calc(100% + 0.5rem);
+        margin: calc(1rem - 0.25rem) -0.25rem 0;
+        padding: 0.25rem;
         border: none;
         background: none;
         box-shadow: none;

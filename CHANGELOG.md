@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-29
+
+### Fixed
+- The first letter of the details text was clipped a little at its top
+  left in the wide layout: the panel's scroll box had no room inside its
+  edge. It has a little now, without moving the text.
+
 ## [0.16.1] - 2026-12-29
 
 ### Fixed
