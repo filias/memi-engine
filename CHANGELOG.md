@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-29
+
+### Changed
+- The shared card's picture goes with its link again, written without its
+  `https://` (`world.memi.games/flags/c/…`), on a computer's clipboard and in
+  a phone's share alike. Chat apps still make it a link to tap, to play the
+  card, but draw previews only of `https://` links, so the card shows once.
+
 ## [0.15.2] - 2026-12-29
 
 ### Changed

@@ -403,6 +403,13 @@ function prepareShareFile(src, card) {
     img.src = src;
 }
 
+// The card's link without its https://, to go with the card's picture.
+// Chat apps still make it a link to tap, but draw a preview only of links
+// that start with https:// — a second copy of the card under the first.
+function bareLink(url) {
+    return url.replace(/^https?:\/\//, '');
+}
+
 function shareCard() {
     const btn = document.getElementById('share-btn');
     let url = window.location.origin + window.location.pathname;
@@ -422,7 +429,7 @@ function shareCard() {
         // With a picture the link goes in the text: some apps drop `url`
         // when files come with it.
         const data = withPicture
-            ? { files: [file], text: question + '\n' + url }
+            ? { files: [file], text: question + '\n' + bareLink(url) }
             : { text: question, url: url };
         navigator.share(data).catch(() => {});
         return;
@@ -435,10 +442,12 @@ function shareCard() {
     const copyLink = () => navigator.clipboard.writeText(url).then(
         () => copied(LABELS.linkCopied), () => {});
     // No share sheet (most computers): copy the card itself, so pasting into
-    // a chat sends the memi card. The picture alone: with the link beside it
-    // the chat app adds its own preview of the link, and the card shows twice.
+    // a chat sends the memi card, with its link to play it.
     if (currentSharePng && navigator.clipboard.write && window.ClipboardItem) {
-        const item = new ClipboardItem({ 'image/png': currentSharePng });
+        const item = new ClipboardItem({
+            'image/png': currentSharePng,
+            'text/plain': new Blob([bareLink(url)], { type: 'text/plain' }),
+        });
         navigator.clipboard.write([item]).then(
             () => copied(LABELS.cardCopied || LABELS.linkCopied), copyLink);
         return;
