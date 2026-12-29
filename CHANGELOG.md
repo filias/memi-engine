@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-29
+
 ### Changed
 - A new card no longer waits seconds on Wikipedia, Wikidata and Commons. What
   they answer (pictures, article openings, coordinates, other-language titles)
