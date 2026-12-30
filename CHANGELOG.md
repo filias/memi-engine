@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-30
+
+### Added
+- Sharing the answer. Once a card is revealed, the share button opens a
+  choice: *ask a friend* (the card unrevealed, as before) or *share the
+  answer*. The answer's link, `/<slug>/a/<code>`, opens the card revealed;
+  its title is the answer, its description the first sentence of the card's
+  summary, and its preview `/og/a/<slug>/<code>.jpg` the card with its
+  answer and tag. On phones the share sheet gets the card drawn with its
+  answer. New labels: `label_ask_friend`, `label_share_answer`.
+- `seo.first_sentence`, `seo.answer_meta`, `og.compose_answer`,
+  `og.answer_preview`.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added

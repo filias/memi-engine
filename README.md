@@ -424,6 +424,18 @@ are `noindex` and stay out of the sitemap.
 - **On a phone or tablet** the button opens the share sheet with the same card
   drawn by the browser (square, 1080×1080), with the link as text.
 
+**Sharing the answer.** Once a card is revealed, the share button opens a
+choice of two: *ask a friend* (a question in a speech bubble), the link
+above, and *share the answer* (a lightbulb), for a card worth telling about.
+The answer's link, **`/<slug>/a/<code>`**, opens the card revealed, with its
+details, and the game carries on from it. Its title is the answer
+("Fernando Pessoa — people · memi"), its description the first sentence of
+the card's summary (else its tag), which chat apps show under the preview,
+**`/og/a/<slug>/<code>.jpg`**: the card with, in the seal's place, its answer
+and tag. A phone shares the same card drawn square, with the answer and the
+summary's first sentence as text. `label_ask_friend` and
+`label_share_answer` name the two choices.
+
 The card names its category with the one it sits in, `countries › shapes`, as
 `shapes` alone doesn't say of what; a category named like its parent says it
 once. Where that reads badly, `card_category_names` names it instead, by key:

@@ -99,10 +99,24 @@
             <div class="panel-ask">
                 <p class="panel-question" id="panel-question" hidden>{{ config.label_what_is_it }}</p>
                 <p class="panel-answer" id="panel-answer" hidden></p>
-                <button id="share-btn" class="bottom-btn share-btn" type="button" onclick="shareCard()" aria-label="{{ config.label_share }}" data-tip="{{ config.label_share }}" hidden>
+                <div class="share-wrap">
+                <button id="share-btn" class="bottom-btn share-btn" type="button" onclick="shareButton()" aria-label="{{ config.label_share }}" data-tip="{{ config.label_share }}" aria-haspopup="menu" aria-expanded="false" aria-controls="share-menu" hidden>
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
                     <span class="share-label" id="share-label">{{ config.label_share }}</span>
                 </button>
+                {#- Once revealed: the card as a challenge, or with its answer.
+                    A question in a speech bubble, and a lightbulb ("did you know"). #}
+                <div class="share-menu" id="share-menu" role="menu" hidden>
+                    <button type="button" role="menuitem" onclick="shareCard('ask')">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                        <span>{{ config.label_ask_friend }}</span>
+                    </button>
+                    <button type="button" role="menuitem" onclick="shareCard('answer')">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                        <span>{{ config.label_share_answer }}</span>
+                    </button>
+                </div>
+                </div>
             </div>
             <p class="panel-tag" id="panel-tag" hidden></p>
             {#- The answer's own picture (a currency's notes): only once it is revealed. #}
@@ -212,6 +226,7 @@
     var INITIAL_CATEGORY = {{ (initial_category or none) | tojson }};
     var INITIAL_FILTERS = {{ (initial_filters or {}) | tojson }};
     var INITIAL_CARD = {{ (initial_card or none) | tojson }};
+    var INITIAL_REVEAL = {{ (initial_reveal or false) | tojson }};
     var FILTER_PAGES = {{ (filter_page_slugs or {}) | tojson }};
     // Each category's shareable path (/<slug>); the address bar follows the game.
     var CATEGORY_SLUGS = {{ category_slugs | tojson }};

@@ -21,7 +21,14 @@ let currentShareCategory = '';
 // card is dealt, since a share has to start right from the tap.
 let currentShareFile = null;
 let shareFileToken = 0;
+// The card drawn again with its answer, for "share the answer" on a phone.
+let currentAnswerFile = null;
+let answerFileToken = 0;
+let currentImageSrc = '';
+let currentShareInfo = {};
 let pendingCard = (typeof INITIAL_CARD !== 'undefined' && INITIAL_CARD) || null;
+// A card shared with its answer (/<slug>/a/<code>) opens revealed: once.
+let pendingReveal = (typeof INITIAL_REVEAL !== 'undefined' && INITIAL_REVEAL) || false;
 let currentCats = '';
 let lettersRevealed = 0;
 let seenItems = [];
@@ -189,10 +196,6 @@ function filterPageSlug(key) {
     return (pages[filterName] || {})[values[0]] || null;
 }
 
-// Share the card on screen, to ask a friend: its link opens that card, not
-// yet revealed, and previews as its picture and question (never the answer).
-// Before any card, the page itself. The phone's share sheet where there is
-// one, else copy the link. A card, not a score: memi keeps none, on purpose.
 // --- The memi card a phone shares ---
 //
 // Design "C4": the card to guess dealt face up on a light table, a memi card
@@ -328,21 +331,67 @@ function drawShareCard(img, card) {
         }
         const capital = ctx.measureText('P').actualBoundingBoxAscent;
         spacedText(ctx, label, 108, 60 + capital / 2, 4, 'left');
+        // Revealed, the picture makes room for its answer and tag below it.
+        const wellH = card.answer ? 500 : 700;
         ctx.fillStyle = CARD.well;
-        roundedPath(ctx, 30, 110, 560, 700, 20);
+        roundedPath(ctx, 30, 110, 560, wellH, 20);
         ctx.fill();
         const w = img.naturalWidth || 800, h = img.naturalHeight || 600;
-        const scale = Math.min(512 / w, 652 / h);
+        const scale = Math.min(512 / w, (wellH - 48) / h);
         const dw = w * scale, dh = h * scale;
-        const dx = 54 + (512 - dw) / 2, dy = 134 + (652 - dh) / 2;
+        const dx = 54 + (512 - dw) / 2, dy = 134 + (wellH - 48 - dh) / 2;
         ctx.drawImage(img, dx, dy, dw, dh);
         if (card.outline) {  // a white flag's edge, as the game draws it
             ctx.strokeStyle = '#c8c8c8';
             ctx.lineWidth = 2;
             ctx.strokeRect(dx - 1, dy - 1, dw + 2, dh + 2);
         }
+        if (card.answer) drawAnswer(ctx, card.answer, card.tag || '', 30, 650, 560);
     });
-    // The question, on a round seal.
+    if (!card.answer) drawSeal(ctx, card.question);
+    // The game's name.
+    ctx.fillStyle = CARD.ink;
+    ctx.font = cardFontOf(38);
+    spacedText(ctx, card.title, CARD.size - 56, CARD.size - 50, 3, 'right');
+    return canvas;
+}
+
+// Words in lines no wider than width, at most `most` of them, at the largest
+// size from `size` down that fits.
+function fitLines(ctx, text, size, width, most) {
+    const words = text.split(/\s+/).filter(Boolean);
+    for (;;) {
+        ctx.font = cardFontOf(size);
+        const lines = [];
+        for (const word of words) {
+            const line = lines.length ? lines[lines.length - 1] + ' ' + word : word;
+            if (lines.length && ctx.measureText(line).width <= width) lines[lines.length - 1] = line;
+            else lines.push(word);
+        }
+        const fits = lines.every(l => ctx.measureText(l).width <= width);
+        if ((fits && lines.length <= most) || size <= 26) return { lines: lines.slice(0, most), size: size };
+        size -= 2;
+    }
+}
+
+// The answer, as the revealed card says it, and its tag under it.
+function drawAnswer(ctx, answer, tag, left, top, width) {
+    const fit = fitLines(ctx, answer, 60, width, 2);
+    ctx.font = cardFontOf(fit.size);
+    ctx.fillStyle = CARD.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    let y = top + fit.size;
+    fit.lines.forEach(line => { spacedText(ctx, line, left, y, -1, 'left'); y += fit.size * 1.02; });
+    if (!tag) return;
+    const small = fitLines(ctx, tag, 28, width, 1);
+    ctx.font = cardFontOf(small.size);
+    ctx.fillStyle = CARD.grey;
+    ctx.fillText(small.lines[0], left, y + 10);
+}
+
+// The question, on a round seal.
+function drawSeal(ctx, question) {
     withShadow(ctx, 12, 30, 0.16, () => {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
@@ -355,7 +404,7 @@ function drawShareCard(img, card) {
     ctx.arc(850, 210, 145, 0, 2 * Math.PI);
     ctx.stroke();
     turned(ctx, 690, 50, 320, 320, 6, () => {
-        const fit = sealLines(ctx, card.question, 82, 230);
+        const fit = sealLines(ctx, question, 82, 230);
         ctx.font = cardFontOf(fit.size);
         ctx.fillStyle = CARD.ink;
         const step = fit.size * 0.9;
@@ -363,26 +412,23 @@ function drawShareCard(img, card) {
         let y = (320 - (step * (fit.lines.length - 1) + ascent)) / 2 + ascent;
         fit.lines.forEach(line => { spacedText(ctx, line, 160, y, -2, 'center'); y += step; });
     });
-    // The game's name.
-    ctx.fillStyle = CARD.ink;
-    ctx.font = cardFontOf(38);
-    spacedText(ctx, card.title, CARD.size - 56, CARD.size - 50, 3, 'right');
-    return canvas;
 }
 
-function prepareShareFile(src, card) {
-    const token = ++shareFileToken;
-    currentShareFile = null;
+function prepareShareFile(src, card, answer) {
+    const token = answer ? ++answerFileToken : ++shareFileToken;
+    const current = () => token === (answer ? answerFileToken : shareFileToken);
+    if (answer) currentAnswerFile = null; else currentShareFile = null;
     if (!src || !navigator.canShare) return;
     const img = new Image();
     img.crossOrigin = 'anonymous';  // a host that doesn't allow it: no file
     img.onload = () => {
         loadCardFont().then(() => {
-            if (token !== shareFileToken) return;
+            if (!current()) return;
             try {
                 drawShareCard(img, card).toBlob(blob => {
-                    if (!blob || token !== shareFileToken) return;
-                    currentShareFile = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
+                    if (!blob || !current()) return;
+                    const file = new File([blob], 'memi.jpg', { type: 'image/jpeg' });
+                    if (answer) currentAnswerFile = file; else currentShareFile = file;
                 }, 'image/jpeg', 0.9);
             } catch (e) {
                 // A picture the page may show but not read back: the link alone.
@@ -402,47 +448,129 @@ function bareLink(url) {
 // Ask the server to draw the card's link preview now, while the link is on
 // its way to the chat: WhatsApp and Signal give up on a preview that takes
 // more than a few seconds, and drawing one means fetching its picture first.
-function warmPreview(slug, code) {
+function warmPreview(slug, code, kind) {
     const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
     const lang = prefix ? '?l=' + encodeURIComponent(prefix.replace(/^\//, '')) : '';
-    const url = window.location.origin + '/og/c/' + encodeURIComponent(slug) + '/' + code + '.jpg' + lang;
+    const url = window.location.origin + '/og/' + kind + '/' + encodeURIComponent(slug) + '/' + code + '.jpg' + lang;
     try { fetch(url, { priority: 'low' }).catch(() => {}); } catch (e) { /* old browsers */ }
 }
 
-function shareCard() {
+// The share button. Before the answer, it asks a friend straight away; once
+// revealed, it opens a choice: ask a friend (the card still unanswered) or
+// share the answer.
+function shareButton() {
+    if (!revealed || !currentShare) {
+        shareCard('ask');
+        return;
+    }
+    const menu = document.getElementById('share-menu');
+    if (menu.hidden) openShareMenu(); else closeShareMenu();
+}
+
+function openShareMenu() {
+    const menu = document.getElementById('share-menu');
+    menu.hidden = false;
+    document.getElementById('share-btn').setAttribute('aria-expanded', 'true');
+    const first = menu.querySelector('button');
+    if (first) first.focus();
+}
+
+function closeShareMenu() {
+    const menu = document.getElementById('share-menu');
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    document.getElementById('share-btn').setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('.share-wrap')) closeShareMenu();
+});
+document.addEventListener('keydown', e => {
+    const menu = document.getElementById('share-menu');
+    if (!menu || menu.hidden) return;
+    if (e.key === 'Escape') {
+        closeShareMenu();
+        document.getElementById('share-btn').focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = Array.from(menu.querySelectorAll('button'));
+        const at = items.indexOf(document.activeElement);
+        const next = (at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+        items[next].focus();
+        e.preventDefault();
+    }
+});
+
+// A card shared with its answer: once dealt, reveal it.
+function revealSharedCard() {
+    if (!pendingReveal) return;
+    pendingReveal = false;
+    if (!revealed) handleClick();
+}
+
+// The opening sentence of the card's summary, as the server cuts it
+// (seo.first_sentence): "c. 1080" and "D. Afonso" don't end one.
+function firstSentence(text, limit) {
+    text = (text || '').replace(/\s+/g, ' ').trim();
+    const end = /([a-zà-ÿ]{2}[.!?]|.[0-9)][.!?])\s+(?=[A-ZÀ-ÖØ-Þ])/g;
+    let m;
+    while ((m = end.exec(text))) {
+        const stop = m.index + m[1].length;
+        if (stop >= 30) { text = text.slice(0, stop); break; }
+    }
+    if (text.length > (limit || 200)) text = text.slice(0, (limit || 200) - 1).replace(/\s+\S*$/, '') + '…';
+    return text;
+}
+
+// Share the card on screen. 'ask': to ask a friend, its link opens that card
+// not yet revealed and previews as its picture and question (never the
+// answer). 'answer': its link opens it revealed, previewed with its answer.
+// Before any card, the page itself. The phone's share sheet where there is
+// one, else copy the link. A card, not a score: memi keeps none, on purpose.
+function shareCard(kind) {
+    kind = kind === 'answer' ? 'answer' : 'ask';
+    closeShareMenu();
     const btn = document.getElementById('share-btn');
     let url = window.location.origin + window.location.pathname;
     // The card's own category, so the link previews the card even when
     // several categories are being played.
     const slug = CATEGORY_SLUGS[currentShareCategory]
         || (selectedCategories.length === 1 ? CATEGORY_SLUGS[selectedCategories[0]] : null);
+    const answer = kind === 'answer' && revealed && currentShare && slug;
+    const segment = answer ? 'a' : 'c';
     if (currentShare && slug) {
         const prefix = typeof PATH_PREFIX === 'string' ? PATH_PREFIX : '';
-        url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/c/' + currentShare;
+        url = window.location.origin + prefix + '/' + encodeURIComponent(slug) + '/' + segment + '/' + currentShare;
+        warmPreview(slug, currentShare, segment);
     }
-    if (currentShare && slug) warmPreview(slug, currentShare);
     // The share sheet on phones and tablets only. Computers have one too
     // (Chrome and Safari on a Mac), but its Copy keeps only the picture file,
     // which chat apps paste twice and without the link: there the link is
     // copied instead, below.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (navigator.share && touch) {
-        const asked = document.getElementById('panel-question').textContent || '';
-        const question = asked.charAt(0).toUpperCase() + asked.slice(1);
-        const file = currentShareFile;
+        let text;
+        if (answer) {
+            const sentence = firstSentence(currentDetails && currentDetails.text);
+            const tag = document.getElementById('panel-tag').textContent || '';
+            text = currentName + (tag ? ' · ' + tag : '') + (sentence ? '\n' + sentence : '');
+        } else {
+            const asked = document.getElementById('panel-question').textContent || '';
+            text = asked.charAt(0).toUpperCase() + asked.slice(1);
+        }
+        const file = answer ? currentAnswerFile : currentShareFile;
         const withPicture = file && navigator.canShare && navigator.canShare({ files: [file] });
         // With a picture the link goes in the text: some apps drop `url`
         // when files come with it.
         const data = withPicture
-            ? { files: [file], text: question + '\n' + bareLink(url) }
-            : { text: question, url: url };
+            ? { files: [file], text: text + '\n' + bareLink(url) }
+            : { text: text, url: url };
         navigator.share(data).catch(() => {});
         return;
     }
     // On a computer: copy the card's link. Pasted into a chat, the app turns
-    // it into the memi card (the server draws it, /og/c/...) that the friend
-    // taps to play. A pasted picture would lose the link: chat apps keep
-    // only the picture.
+    // it into the memi card (the server draws it, /og/c/... or /og/a/...)
+    // that the friend taps to play. A pasted picture would lose the link:
+    // chat apps keep only the picture.
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(url).then(() => {
         // Beside the question the button is only its icon: it opens to say so.
@@ -688,6 +816,7 @@ async function loadNew() {
         const clueArea = document.getElementById('clue-area');
         if (clueMode) { updateClueDisplay(); clueArea.style.display = 'block'; }
         else { clueArea.style.display = 'none'; }
+        revealSharedCard();
         return;
     }
 
@@ -738,7 +867,7 @@ async function loadNew() {
             } else {
                 clueArea.style.display = 'none';
             }
-
+            revealSharedCard();
             return;
         } catch (e) {
             if (generation !== loadGeneration) return;
@@ -773,11 +902,18 @@ function setCurrent(data) {
     currentShare = data.share || '';
     currentShareCategory = data.share_category || '';
     const shareInfo = (typeof CATEGORY_INFO !== 'undefined' && CATEGORY_INFO[currentShareCategory]) || {};
-    prepareShareFile(data.image, {
-        question: data.question || LABELS.whatIsIt,
+    currentImageSrc = data.image || '';
+    currentShareInfo = {
         category: shareInfo.card || shareInfo.label || '',
         title: LABELS.title || '',
         outline: !!data.image_outline,
+    };
+    closeShareMenu();
+    answerFileToken++;
+    currentAnswerFile = null;
+    prepareShareFile(data.image, {
+        ...currentShareInfo,
+        question: data.question || LABELS.whatIsIt,
     });
     const shareBtn = document.getElementById('share-btn');
     if (shareBtn && currentShare) shareBtn.hidden = false;
@@ -1007,6 +1143,9 @@ function handleClick() {
             revealImg.hidden = false;
         }
         revealed = true;
+        prepareShareFile(currentImageSrc, {
+            ...currentShareInfo, answer: currentName, tag: currentTag,
+        }, true);
         prefetchNext();
     } else if (selectedCategories.length > 0) {
         loadNew();

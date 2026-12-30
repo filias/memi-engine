@@ -342,6 +342,36 @@ def card_meta(config, key: str, question: str, total: int) -> dict:
     }
 
 
+# A sentence ends at . ! or ? after a word of at least two lower-case letters
+# (or a digit or bracket), before a capital: "c. 1080" and "D. Afonso" don't.
+_SENTENCE_END = re.compile(r"(?<=[a-zà-ÿ]{2}[.!?]|.[0-9)][.!?])\s+(?=[A-ZÀ-ÖØ-Þ])")
+
+
+def first_sentence(text: str, limit: int = 200) -> str:
+    """The opening sentence of a summary, for a revealed card's share."""
+    text = " ".join((text or "").split())
+    if not text:
+        return ""
+    for match in _SENTENCE_END.finditer(text):
+        if match.start() >= 30:
+            return shorten(text[: match.start()], limit)
+    return shorten(text, limit)
+
+
+def answer_meta(config, key: str, name: str, tag: str, sentence: str) -> dict:
+    """Title and description of a card shared revealed: what it is, said.
+
+    "Fernando Pessoa — pessoas · memi lisboa", and the summary's first
+    sentence (else its tag) as the description: what a chat app shows under
+    the preview.
+    """
+    category = category_label(key, config.category_labels)
+    return {
+        "title": f"{name} — {category} · {config.title}",
+        "description": shorten(sentence or tag or name),
+    }
+
+
 # --- Structured data (JSON-LD) ---
 #
 # What the page is, in the vocabulary search engines read: the home page is a

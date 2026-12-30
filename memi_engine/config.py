@@ -77,6 +77,9 @@ class MemiConfig:
     label_all: str = "all"  # a filter with nothing picked: "eras: all"
     label_share: str = "share"  # shares the card on screen, to ask a friend
     label_link_copied: str = "link copied"  # where the browser can't share
+    # Once a card is revealed, share opens a choice of two.
+    label_ask_friend: str = "ask a friend"  # the card unrevealed: a challenge
+    label_share_answer: str = "share the answer"  # the card revealed
     # No longer shown: computers copy the card's link (label_link_copied).
     # Kept so editions that set it still load.
     label_card_copied: str = "card copied"

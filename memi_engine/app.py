@@ -315,7 +315,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         return links
 
     def _render_index(initial_category=None, page=None, category=None,
-                      lang="", path="/", initial_filters=None, initial_card=None):
+                      lang="", path="/", initial_filters=None, initial_card=None,
+                      reveal=False):
         lang = lang or base_lang
         cfg = configs[lang]
         top_level, subs = build_menu(cfg.category_labels)
@@ -347,6 +348,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             category=category,
             initial_filters=initial_filters,
             initial_card=initial_card,
+            # A card shared with its answer opens revealed.
+            initial_reveal=reveal,
             # Which filter option has a page, so the address bar can follow
             # the filter bar: {key: {filter: {option: slug}}}.
             filter_page_slugs=_filter_page_slugs(),
@@ -453,6 +456,43 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             {page["filter"]: [page["option"]]},
         )
 
+    def _answer_name(provider, item: str, found: dict, lang: str) -> str:
+        """A card's answer as the game shows it, in ``lang``."""
+        if provider.override_name:
+            name = item
+        else:
+            name = found.get("name", item)
+            if "(" in name:  # "Mercury (planet)": the article's, not the answer
+                name = name.split("(")[0].strip()
+        return provider.translate(name, lang) if lang != base_lang else name
+
+    def _answer_tag(provider, item: str, lang: str) -> str | None:
+        tag = provider.get_tag(item)
+        if tag and lang != base_lang:
+            tag = provider.translate(tag, lang)
+        return tag
+
+    def _answer(key: str, item: str, lang: str) -> dict | None:
+        """What a revealed card says: its answer, tag and first sentence."""
+        provider = registry.get(key)
+        found = provider.get_image(item)
+        if not found or not found.get("image"):
+            return None
+        sentence = ""
+        if config.layout == "enriched":
+            token = images.use_details_lang(lang if lang != base_lang else None)
+            try:
+                details = provider.get_details(item) or {}
+            finally:
+                images.reset_details_lang(token)
+            sentence = seo.first_sentence(details.get("text", ""))
+        return {
+            "name": _answer_name(provider, item, found, lang),
+            "tag": _answer_tag(provider, item, lang) or "",
+            "sentence": sentence,
+            "found": found,
+        }
+
     def _card_question(key: str, lang: str) -> str:
         """A category's question ("who is it?") in one of the game's languages."""
         provider = registry.get(key)
@@ -461,10 +501,12 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             question = provider.translate(provider.question, lang)
         return question
 
-    def card_landing(slug, code, lang=""):
+    def card_landing(slug, code, lang="", answer=False):
         """A shared card, /flags/c/3f9a2b1c: that card first, then the category.
 
-        A card since taken out of the game opens its category instead.
+        ``answer``: the card shared revealed, /flags/a/3f9a2b1c, which opens
+        it revealed, its answer in the title and preview. A card since taken
+        out of the game opens its category instead.
         """
         lang = lang or base_lang
         key = seo.category_slugs(registry.get_all()).get(slug)
@@ -473,18 +515,25 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         canonical = seo.canonical_slugs(registry.get_all()).get(key, slug)
         if _card_item(key, code) is None:
             return redirect(f"{_prefix(lang)}/{canonical}")
-        path = f"/{canonical}/c/{code}"
+        path = f"/{canonical}/{'a' if answer else 'c'}/{code}"
         elsewhere = _preferred_elsewhere(lang, path)
         if elsewhere:
             return elsewhere
         cfg = configs[lang]
-        question = _card_question(key, lang)
-        meta = seo.card_meta(cfg, key, question, len(_category_items(key)))
+        revealed = _answer(key, _card_item(key, code), lang) if answer else None
+        if revealed:
+            meta = seo.answer_meta(
+                cfg, key, revealed["name"], revealed["tag"], revealed["sentence"]
+            )
+        else:
+            question = _card_question(key, lang)
+            meta = seo.card_meta(cfg, key, question, len(_category_items(key)))
         page = _page(meta, path, lang)
-        # Its own picture as the preview, the question in the page's
-        # language; kept out of search results, where a page per card would
-        # be thousands of near-empty pages.
-        drawn_card = _preview_url(f"/og/c/{canonical}/{code}.jpg")
+        # Its own picture as the preview, the question (or the answer) in the
+        # page's language; kept out of search results, where a page per card
+        # would be thousands of near-empty pages.
+        kind = "a" if revealed else "c"
+        drawn_card = _preview_url(f"/og/{kind}/{canonical}/{code}.jpg")
         if drawn_card and lang != base_lang:
             drawn_card += f"?l={lang}"
         page["og_image"] = drawn_card or (
@@ -493,7 +542,12 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         drawn = page["og_image"] != config.og_image
         page["og_drawn"] = bool(page["og_image"]) and drawn
         page["robots"] = "noindex"
-        return _render_index(key, page, None, lang, path, None, code)
+        return _render_index(
+            key, page, None, lang, path, None, code, reveal=bool(revealed)
+        )
+
+    def answer_landing(slug, code, lang=""):
+        return card_landing(slug, code, lang, answer=True)
 
     def about(lang=""):
         lang = lang or base_lang
@@ -516,6 +570,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
     app.add_url_rule("/<slug>", "category_landing", category_landing)
     app.add_url_rule("/<slug>/<option>", "filter_landing", filter_landing)
     app.add_url_rule("/<slug>/c/<code>", "card_landing", card_landing)
+    app.add_url_rule("/<slug>/a/<code>", "answer_landing", answer_landing)
     app.add_url_rule("/about", "about", about)
     for code in configs:
         if code == base_lang:
@@ -543,6 +598,10 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         app.add_url_rule(
             f"/{code}/<slug>/c/<card>", f"card_landing_{code}",
             lambda slug, card, code=code: card_landing(slug, card, code),
+        )
+        app.add_url_rule(
+            f"/{code}/<slug>/a/<card>", f"answer_landing_{code}",
+            lambda slug, card, code=code: answer_landing(slug, card, code),
         )
 
     @app.route("/robots.txt")
@@ -658,6 +717,32 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
         data = og.card_preview(
             f"card:{lang}:{key}:{item}", (provider.get_image, item), _site_url(),
             _card_question(key, lang),
+            seo.card_category_label(
+                key, cfg.category_labels, cfg.card_category_names
+            ),
+            cfg.title, provider.image_outline,
+        )
+        resp = Response(data, mimetype="image/jpeg")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.route("/og/a/<slug>/<code>.jpg")
+    def og_answer(slug, code):
+        """A card shared with its answer: its picture, answer and tag."""
+        key = seo.category_slugs(registry.get_all()).get(slug)
+        item = _card_item(key, code)
+        if item is None or not config.og_previews:
+            abort(404)
+        provider = registry.get(key)
+        lang = request.args.get("l", "")
+        lang = lang if lang in configs else base_lang
+        cfg = configs[lang]
+        revealed = _answer(key, item, lang)
+        if revealed is None:
+            abort(404)
+        data = og.answer_preview(
+            f"answer:{lang}:{key}:{item}", (provider.get_image, item), _site_url(),
+            revealed["name"], revealed["tag"],
             seo.card_category_label(
                 key, cfg.category_labels, cfg.card_category_names
             ),
@@ -791,21 +876,8 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             result["count"] = count
             result["total"] = total
 
-            # Clean up name
-            name = result.get("name", item)
-            if "(" in name:
-                name = name.split("(")[0].strip()
-            result["name"] = name
-
-            if provider.override_name:
-                result["name"] = item
-            if lang != base_lang:
-                result["name"] = provider.translate(result["name"], lang)
-
-            # Tag
-            tag = provider.get_tag(item)
-            if tag and lang != base_lang:
-                tag = provider.translate(tag, lang)
+            result["name"] = _answer_name(provider, item, result, lang)
+            tag = _answer_tag(provider, item, lang)
             if tag:
                 result["tag"] = tag
                 if provider.tag_style:

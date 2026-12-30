@@ -1057,6 +1057,59 @@ h1 a,
     flex: none;
 }
 
+/* Once revealed, share opens a choice: ask a friend, or share the answer. */
+.share-wrap {
+    position: relative;
+    flex: none;
+}
+
+.share-menu {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card-bg);
+    box-shadow: 0 8px 24px var(--card-shadow);
+}
+
+.share-menu[hidden] {
+    display: none;
+}
+
+.share-menu button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    text-align: left;
+    cursor: pointer;
+}
+
+.share-menu button svg {
+    flex: none;
+    color: var(--accent);
+}
+
+.share-menu button:hover,
+.share-menu button:focus-visible {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    outline: none;
+}
+
 .panel .reveal-hint {
     width: auto;
     text-align: center;
@@ -1116,8 +1169,10 @@ h1 a,
         pointer-events: none;
     }
 
-    /* Said once is enough: not again while it says "link copied". */
-    .share-btn.copied::after {
+    /* Said once is enough: not again while it says "link copied", nor
+       over its own open menu. */
+    .share-btn.copied::after,
+    .share-btn[aria-expanded="true"]::after {
         display: none;
     }
 }
@@ -1428,6 +1483,13 @@ h1 a,
 
     /* The panel's edges clip: hints open inwards from its sides. */
     .game .share-btn[data-tip]::after {
+        left: auto;
+        right: 0;
+        transform: none;
+    }
+
+    /* Beside the question, at the panel's right edge: the menu opens inwards. */
+    .game .share-menu {
         left: auto;
         right: 0;
         transform: none;

@@ -211,7 +211,137 @@ def test_the_api_names_the_cards_own_category(client):
 
 def test_share_button_shares_the_card(client):
     html = client.get("/flags").data.decode()
-    assert re.search(r'id="share-btn"[^>]*onclick="shareCard\(\)"', html)
+    assert re.search(r'id="share-btn"[^>]*onclick="shareButton\(\)"', html)
+    assert re.search(r'id="share-btn"[^>]*aria-haspopup="menu"', html)
+
+
+def test_once_revealed_share_offers_a_choice_of_two(client):
+    html = client.get("/flags").data.decode()
+    menu = html.split('id="share-menu"')[1].split("</div>")[0]
+    assert "onclick=\"shareCard('ask')\"" in menu
+    assert "onclick=\"shareCard('answer')\"" in menu
+    assert "ask a friend" in menu and "share the answer" in menu
+    assert menu.count("<svg") == 2
+
+
+def test_the_choice_speaks_the_editions_language():
+    c = make_client(
+        label_ask_friend="desafiar", label_share_answer="partilhar a resposta"
+    )
+    html = c.get("/flags").data.decode()
+    assert "desafiar" in html and "partilhar a resposta" in html
+
+
+# --- Shared with its answer: /flags/a/<code> ---
+
+
+class Painters(CategoryProvider):
+    key = "art:painters"
+    items = ["Paula Rego"]
+    question = "who is it?"
+
+    def get_image(self, item):
+        return {"name": item, "image": f"http://img.test/{item}.png"}
+
+    def get_tag(self, item):
+        return "Painter, 1935–2022"
+
+    def get_details(self, item):
+        return {"text": "Paula Rego was a Portuguese painter. She lived in London."}
+
+
+REGO = seo.card_code("art:painters", "Paula Rego")
+
+
+def answer_client(**kwargs):
+    register(Painters())
+    return make_client(layout="enriched", **kwargs)
+
+
+def test_answer_page_says_what_it_is():
+    c = answer_client()
+    resp = c.get(f"/painters/a/{REGO}")
+    assert resp.status_code == 200
+    html = resp.data.decode()
+    assert "<title>Paula Rego — painters · memi world</title>" in html
+    sentence = "Paula Rego was a Portuguese painter."
+    assert f'<meta name="description" content="{sentence}">' in html
+    assert f'var INITIAL_CARD = "{REGO}";' in html
+    assert "var INITIAL_REVEAL = true;" in html
+
+
+def test_answer_page_previews_with_its_answer():
+    c = answer_client()
+    html = c.get(f"/painters/a/{REGO}").data.decode()
+    image = f"http://localhost/og/a/painters/{REGO}.jpg"
+    assert f'property="og:image" content="{image}"' in html
+    assert '<meta name="robots" content="noindex">' in html
+    assert f"/a/{REGO}" not in c.get("/sitemap.xml").data.decode()
+
+
+def test_without_details_the_tag_describes_it(client):
+    html = client.get(f"/flags/a/{CHAD}").data.decode()
+    assert "<title>Chad — flags · memi world</title>" in html
+    assert '<meta name="description" content="Chad">' in html
+
+
+def test_the_unrevealed_card_page_doesnt_reveal(client):
+    html = client.get(f"/flags/c/{CHAD}").data.decode()
+    assert "var INITIAL_REVEAL = false;" in html
+
+
+def test_answer_page_in_a_second_language():
+    c = answer_client(html_lang="pt", languages={"en": {}})
+    resp = c.get(f"/en/painters/a/{REGO}")
+    assert resp.status_code == 200
+    assert "Paula Rego —" in resp.data.decode()
+
+
+def test_an_answer_taken_out_opens_its_category(client):
+    resp = client.get("/flags/a/00000000")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/flags")
+
+
+def test_answer_preview_is_drawn_with_the_answer(monkeypatch):
+    c = answer_client()
+    drawn = []
+    red = Image.new("RGB", (300, 200), "red")
+    monkeypatch.setattr(og, "_picture", lambda cand, b: red)
+    real = og.compose_answer
+
+    def spy(picture, answer, tag, category, title, outline=False):
+        drawn.append((answer, tag, category, title))
+        return real(picture, answer, tag, category, title, outline)
+
+    monkeypatch.setattr(og, "compose_answer", spy)
+    resp = c.get(f"/og/a/painters/{REGO}.jpg")
+    assert resp.status_code == 200 and resp.mimetype == "image/jpeg"
+    assert Image.open(io.BytesIO(resp.data)).size == (1200, 630)
+    assert drawn == [
+        ("Paula Rego", "Painter, 1935–2022", "art › painters", "memi world")
+    ]
+    assert c.get("/og/a/painters/00000000.jpg").status_code == 404
+
+
+def test_a_long_answer_takes_more_lines_and_a_smaller_size():
+    answer = "Paris Peace Conference (Treaty of Versailles)"
+    lines, size = og.answer_lines(answer, 128, 576)
+    assert 1 < len(lines) <= 3 and size <= 128
+    assert og.answer_lines("Chad", 128, 576) == (["Chad"], 128)
+
+
+@pytest.mark.parametrize("text, first", [
+    ("Egas Moniz (c. 1080 – 1146) foi um rico-homem. Era filho de Monio.",
+     "Egas Moniz (c. 1080 – 1146) foi um rico-homem."),
+    ("D. Afonso Henriques foi o primeiro rei de Portugal. Nasceu em 1109.",
+     "D. Afonso Henriques foi o primeiro rei de Portugal."),
+    ("The crisis was a 13-day confrontation in 1962. It followed.",
+     "The crisis was a 13-day confrontation in 1962."),
+    ("Short.", "Short."),
+    ("", ""),
+])
+def test_first_sentence(text, first):
+    assert seo.first_sentence(text) == first
 
 
 def test_the_page_carries_the_card_progress_label(client):

@@ -364,6 +364,115 @@ def compose_card(
     return out.getvalue()
 
 
+def answer_lines(
+    answer: str, font_size: int, width: float, most: int = 3
+) -> tuple[list[str], int]:
+    """The answer in as few lines as fit ``width`` (at most ``most``), at the
+    largest size that fits; a word too long for a line gets its own."""
+    words = answer.split() or [answer]
+    size = font_size
+    while True:
+        font = card_font(size)
+        lines: list[str] = []
+        for word in words:
+            line = f"{lines[-1]} {word}" if lines else word
+            if lines and font.getlength(line) <= width:
+                lines[-1] = line
+            else:
+                lines.append(word)
+        fits = all(font.getlength(x) <= width for x in lines)
+        if (fits and len(lines) <= most) or size <= 28:
+            return lines[:most], size
+        size -= 2
+
+
+def compose_answer(
+    picture: Image.Image | None,
+    answer: str,
+    tag: str,
+    category: str,
+    title: str,
+    outline: bool = False,
+) -> bytes:
+    """A revealed card's link preview: the card as the game deals it, and in
+    the seal's place what it is, its answer and its tag, as the panel shows
+    them once revealed."""
+    s = SCALE
+    canvas = Image.new("RGBA", (WIDTH * s, HEIGHT * s), TABLE)
+    _place(canvas, _card_back(720, 490, 34, 20, 150), 110 * s, 70 * s, 6,
+           (12 * s, 34 * s, 0.14))
+    front = Image.new("RGBA", (720 * s, 490 * s))
+    draw = ImageDraw.Draw(front)
+    draw.rounded_rectangle(
+        (0, 0, 720 * s - 1, 490 * s - 1), radius=34 * s, fill="white"
+    )
+    _badge(draw, 24, 24, 52)
+    _well(front, (94, 24, 696, 466), 18, 20, picture, outline)
+    _place(canvas, front, 60 * s, 75 * s, -3, (18 * s, 50 * s, 0.18))
+    draw = ImageDraw.Draw(canvas)
+    # The answer, then its tag, in the column right of the cards.
+    left, width = 872 * s, 288 * s
+    lines, size = answer_lines(answer, 64 * s, width)
+    font = card_font(size)
+    step = round(size * 1.02)
+    tag_font = card_font(26 * s)
+    tag_lines = answer_lines(tag, 26 * s, width, most=2)[0] if tag else []
+    block = step * len(lines) + (tag_lines and 18 * s + 34 * s * len(tag_lines))
+    y = max(110 * s, (400 * s - block) // 2 + 60 * s) + size
+    for line in lines:
+        _spaced(draw, (left, y), line, font, INK, spacing=-1 * s)
+        y += step
+    y += 18 * s - step + 34 * s
+    for line in tag_lines:
+        draw.text((left, y), line, font=tag_font, fill=GREY, anchor="ls")
+        y += 34 * s
+    right, bottom = (WIDTH - 50) * s, (HEIGHT - 50) * s
+    label, size = category.upper(), 22
+    while size > 14 and (
+        card_font(size * s).getlength(label) + 3 * s * len(label) > 330 * s
+    ):
+        size -= 1
+    _spaced(draw, (right, bottom), label, card_font(size * s), GREY,
+            spacing=3 * s, anchor="rs")
+    _spaced(draw, (right, bottom - 40 * s), title, card_font(34 * s), INK,
+            spacing=3 * s, anchor="rs")
+    out = io.BytesIO()
+    canvas.convert("RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS).save(
+        out, "JPEG", quality=88, optimize=True
+    )
+    return out.getvalue()
+
+
+def answer_preview(
+    cache_key: str,
+    candidate: Candidate,
+    base_url: str,
+    answer: str,
+    tag: str,
+    category: str,
+    title: str,
+    outline: bool = False,
+) -> bytes:
+    """A revealed card's preview: as :func:`card_preview`, with its answer."""
+    with _lock:
+        cached = _cache.get(cache_key)
+    if cached and (cached[0] is not None or time.time() - cached[1] < RETRY_AFTER):
+        return cached[0] or compose_answer(None, answer, tag, category, title)
+    disk_key = "\0".join(("answer", base_url, cache_key, answer, tag, category, title))
+    data = _disk_get(disk_key)
+    if data is not None:
+        with _lock:
+            _cache[cache_key] = (data, time.time())
+        return data
+    picture = _picture(candidate, base_url)
+    data = compose_answer(picture, answer, tag, category, title, outline)
+    with _lock:
+        _cache[cache_key] = (data if picture is not None else None, time.time())
+    if picture is not None:
+        _disk_put(disk_key, data)
+    return data
+
+
 def card_preview(
     cache_key: str,
     candidate: Candidate,
