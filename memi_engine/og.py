@@ -417,7 +417,7 @@ def compose_answer(
     step = round(size * 1.02)
     tag_font = card_font(26 * s)
     tag_lines = answer_lines(tag, 26 * s, width, most=2)[0] if tag else []
-    block = step * len(lines) + (tag_lines and 18 * s + 34 * s * len(tag_lines))
+    block = step * len(lines) + (18 * s + 34 * s * len(tag_lines) if tag_lines else 0)
     y = max(110 * s, (400 * s - block) // 2 + 60 * s) + size
     for line in lines:
         _spaced(draw, (left, y), line, font, INK, spacing=-1 * s)

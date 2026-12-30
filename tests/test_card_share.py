@@ -368,3 +368,18 @@ def test_an_edition_can_name_a_category_for_its_cards():
     marvel = card_category_label("culture:cinema:characters:marvel", None, names)
     dc = card_category_label("culture:cinema:characters:dc", None, names)
     assert (marvel, dc) == ("marvel", "characters › dc")
+
+
+def test_an_answer_without_a_tag_is_drawn_too():
+    picture = Image.new("RGB", (300, 200), "red")
+    for tag in ("", "Painter, 1935–2022"):
+        data = og.compose_answer(picture, "Trenčiansky kraj", tag, "kraje", "memi")
+        assert Image.open(io.BytesIO(data)).size == (1200, 630)
+    assert og.compose_answer(None, "Chad", "", "flags", "memi")
+
+
+def test_a_tagless_answer_preview_is_served(client, monkeypatch):
+    red = Image.new("RGB", (300, 200), "red")
+    monkeypatch.setattr(og, "_picture", lambda cand, b: red)
+    resp = client.get(f"/og/a/flags/{CHAD}.jpg")
+    assert resp.status_code == 200 and resp.mimetype == "image/jpeg"

@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-30
+
+### Fixed
+- A card with no tag (Slovakia's regions) couldn't draw its answer's link
+  preview: `/og/a/...` answered 500.
+
 ## [0.18.0] - 2026-12-30
 
 ### Added
