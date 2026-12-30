@@ -65,6 +65,30 @@ def test_wikipedia_image_success(mock_get):
     assert mock_get["calls"][0]["url"] == "https://en.wikipedia.org/w/api.php"
 
 
+def test_wikipedia_image_follows_redirects(mock_get):
+    # A renamed article: the old title redirects, and the picture and link
+    # are the new article's.
+    mock_get["response"] = FakeResponse(
+        {
+            "query": {
+                "redirects": [
+                    {"from": "Guimarães Castle", "to": "Castle of Guimarães"}
+                ],
+                "pages": {
+                    "1": {
+                        "title": "Castle of Guimarães",
+                        "thumbnail": {"source": "http://img/castle.jpg"},
+                    }
+                },
+            }
+        }
+    )
+    result = images.get_wikipedia_image("Guimarães Castle")
+    assert mock_get["calls"][0]["params"]["redirects"] == 1
+    assert result["image"] == "http://img/castle.jpg"
+    assert result["url"] == "https://en.wikipedia.org/wiki/Castle_of_Guimar%C3%A3es"
+
+
 def test_wikipedia_image_failure_returns_none(mock_get):
     mock_get["response"] = FakeResponse({}, status_code=404)
     assert images.get_wikipedia_image("Nope") is None

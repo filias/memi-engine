@@ -252,7 +252,12 @@ def _cached(key: str, fn):
 
 
 def get_wikipedia_image(title: str) -> dict | None:
-    """Get the main image from a Wikipedia article."""
+    """Get the main image from a Wikipedia article.
+
+    Redirects are followed: articles get renamed ("Guimarães Castle" is now
+    "Castle of Guimarães"), and a title that became a redirect would
+    otherwise lose its card's picture without a word.
+    """
     return _cached(f"wp_img:{title}", lambda: _fetch_wikipedia_image(title))
 
 
@@ -265,6 +270,7 @@ def _fetch_wikipedia_image(title):
                 "titles": title,
                 "prop": "pageimages",
                 "pithumbsize": THUMB_WIDTH,
+                "redirects": 1,
                 "format": "json",
             },
             headers=HEADERS,

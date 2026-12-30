@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-30
+
+### Fixed
+- `images.get_wikipedia_image` follows redirects. A card whose English
+  article had been renamed ("Guimarães Castle" is now "Castle of
+  Guimarães") lost its picture without a word and was never drawn: 63 cards
+  across memi portugal, united states and romania.
+
 ## [0.18.1] - 2026-12-30
 
 ### Fixed
