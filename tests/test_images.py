@@ -592,3 +592,20 @@ def test_find_is_cached_per_edition(mock_get):
     images.find_wikipedia_image("Lion", "pl")
     images.find_wikipedia_image("Lion", "es")
     assert len(mock_get["calls"]) == 2
+
+
+def test_card_picture_asks_for_960():
+    from memi_engine import images
+
+    assert images.THUMB_WIDTH == 960
+    old = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1280px-X.jpg"
+    assert images.card_picture(old) == (
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg"
+    )
+    svg = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/F.svg/1280px-F.svg.png"
+    assert images.card_picture(svg).endswith("/960px-F.svg.png")
+    # An original (no thumb folder) and other hosts stay as they are.
+    original = "https://upload.wikimedia.org/wikipedia/commons/6/6e/1280px-Y.jpg"
+    assert images.card_picture(original) == original
+    assert images.card_picture("http://img.test/1280px-X.jpg") == "http://img.test/1280px-X.jpg"
+    assert images.card_picture("") == ""

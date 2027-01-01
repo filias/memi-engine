@@ -88,10 +88,17 @@ def _wiki_api() -> str:
     return f"https://{_WIKIPEDIA_LANG}.wikipedia.org/w/api.php"
 
 
-# How wide a picture to ask Wikimedia for. Big enough for the desktop layout's
-# picture, which fills the window beside the panel, and for a phone's sharp
-# screen. One of Wikimedia's standard thumbnail widths, which it keeps ready.
-THUMB_WIDTH = 1280
+# How wide a picture to ask Wikimedia for. Enough for the desktop layout's
+# picture beside the panel and for a phone's sharp screen, and about half the
+# bytes of 1280, the download being most of the wait for the next card. One
+# of Wikimedia's standard thumbnail widths, which it keeps ready.
+THUMB_WIDTH = 960
+_OLD_THUMB = re.compile(r"(wikimedia\.org/.*/thumb/.*/)1280px-")
+
+
+def card_picture(url: str) -> str:
+    """A card's picture at THUMB_WIDTH, also for lookups cached at 1280."""
+    return _OLD_THUMB.sub(rf"\g<1>{THUMB_WIDTH}px-", url, count=1) if url else url
 
 # Simple in-memory cache: {key: (result, timestamp)}
 _cache: dict = {}

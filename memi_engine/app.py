@@ -869,6 +869,7 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
                 continue
 
             result["item"] = item
+            result["image"] = images.card_picture(result["image"])
             result["share"] = seo.card_code(category, item)
             # Which category the card came from, for its share link: with
             # several categories on, the page's own address isn't the card's.

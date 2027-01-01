@@ -63,7 +63,8 @@ DISK_CACHE = os.environ.get(
 )
 DISK_TTL = 86400
 # Wikimedia's thumbnails come at set widths. The card's picture is drawn about
-# 600 pixels wide, so the 960 one is plenty, and a third the size of 1280.
+# 600 pixels wide, so the 960 one is plenty; a lookup cached before 0.19.0
+# still names the 1280 one.
 _WIKIMEDIA_THUMB = "/1280px-"
 _PREVIEW_THUMB = "/960px-"
 

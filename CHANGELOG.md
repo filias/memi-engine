@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.0] - 2027-01-01
+
+### Changed
+- Card pictures are asked for 960 pixels wide, not 1280: about half the
+  bytes, and the next card shows sooner, the picture's download being most
+  of the wait. Lookups cached at 1280 are served at 960 too, through the new
+  `images.card_picture`.
+
 ## [0.18.2] - 2026-12-30
 
 ### Fixed
