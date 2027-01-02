@@ -9,7 +9,8 @@
 
    data-src: the edition's /api/deck, on any site (it answers CORS).
    data-fill: the element whose height the hand may grow into (a game card);
-   without it the hand keeps a wide, low fan. data-still: one hand, no
+   without it the hand keeps a wide, low fan. The map is drawn once, whole:
+   in a game card it sits above the middle, the hand dealt on its lower half. data-still: one hand, no
    shuffling. Until its cards come the stage stays hidden (display:none), so
    a page can show something else in its place (memi.games shows the map). */
 (function () {
@@ -32,14 +33,7 @@
         '.memi-deck{position:relative;z-index:1;width:100%;margin:0 auto}' +
         '.memi-deck::before{content:"";position:absolute;inset:0;background:var(--deck-map);opacity:.35;' +
         '-webkit-mask:var(--deck-mask) center/contain no-repeat;mask:var(--deck-mask) center/contain no-repeat}' +
-        // Split (data-fill): the map's top half at the top of the space, its
-        // bottom half at the bottom, and the hand between them.
-        '.memi-deck.split::before,.memi-deck.split::after{content:"";position:absolute;left:0;right:0;height:var(--half);' +
-        'background:var(--deck-map);opacity:.35}' +
-        '.memi-deck.split::before{inset:0 0 auto;-webkit-mask:var(--deck-mask) top/100% auto no-repeat;' +
-        'mask:var(--deck-mask) top/100% auto no-repeat}' +
-        '.memi-deck.split::after{inset:auto 0 0;-webkit-mask:var(--deck-mask) bottom/100% auto no-repeat;' +
-        'mask:var(--deck-mask) bottom/100% auto no-repeat}' +
+        '.memi-deck.placed::before{inset:auto 0;top:var(--my);height:var(--mh)}' +
         '.memi-deck .dc{position:absolute;z-index:1;width:var(--cw);height:calc(var(--cw)*1.3);left:var(--x);top:var(--y);' +
         'transform:rotate(var(--a));background:#fff;border-radius:calc(var(--cw)*.078);padding:calc(var(--cw)*.052);' +
         'box-shadow:0 calc(var(--cw)*.035) calc(var(--cw)*.12) rgb(0 0 0/.3);cursor:pointer}' +
@@ -167,21 +161,26 @@
             if (!w) return;
             var fill = stage.dataset.fill && document.querySelector(stage.dataset.fill);
             var room = fill ? fill.clientHeight - 120 : w * 0.45;
-            var cw = Math.max(Math.min(w / 3.96, room / 1.75), w * 0.17);
+            // In a game card (data-fill): the whole map once, the hand dealt
+            // on its lower half, the two together in the middle of the space.
+            var mapH = fill ? w * ratio : 0;
+            var cw = Math.max(Math.min(w / 3.96, room / 1.75, (room - mapH / 2) / 1.65), w * 0.17);
             var ch = cw * 1.3, top = cw * 0.38, edge = cw * 0.62;
             var step = (w - 2 * edge) / 4;
-            var need = top + ch * 1.27;
+            var lift = Math.max(top, mapH / 2);
+            var need = lift + ch * 1.27;
             var height = fill ? Math.max(need, room) : Math.max(need, w * 0.36);
-            stage.classList.toggle('split', !!fill);
-            stage.style.setProperty('--half', Math.min(w * ratio, height) / 2 + 'px');
-            var drop = (height - top - ch * 1.27) / 2;
+            var drop = (height - need) / 2;
+            stage.classList.toggle('placed', !!fill);
+            stage.style.setProperty('--my', drop + 'px');
+            stage.style.setProperty('--mh', mapH + 'px');
             var seal = cw * 0.452;
             cardWidth = cw;
             stage.classList.toggle('tiny', cw < TINY);
             stage.style.setProperty('--cw', cw + 'px');
             stage.style.height = height + 'px';
             cards.forEach(function (el, i) {
-                var x = edge + i * step - cw / 2, y = top + drop + DROP[i] * ch;
+                var x = edge + i * step - cw / 2, y = lift + drop + DROP[i] * ch;
                 el.style.setProperty('--x', x + 'px');
                 el.style.setProperty('--y', y + 'px');
                 // The seal just above the card's top edge, a little right of

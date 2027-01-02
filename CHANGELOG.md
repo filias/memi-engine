@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.1] - 2027-01-02
+
+### Changed
+- The deck's map is drawn once, whole. In a game card (world's home) it sat
+  split, its top half above the hand and its bottom half below, which on a
+  tall window read as two maps; now the hand is dealt on its lower half and
+  the two sit together in the middle of the card.
+
 ## [0.20.0] - 2027-01-02
 
 ### Added
