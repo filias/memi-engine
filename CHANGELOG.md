@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.2] - 2027-01-02
+
+### Fixed
+- A card's details panel could come up empty ("Sinking of the Titanic"): once
+  its summary was two weeks old, the next player to draw it had it fetched
+  again, and a slow or failed Wikipedia answer just then left the panel blank.
+  A refresh that fails now keeps the summary (and picture, and translated
+  title) the card had, and tries again later.
+
 ## [0.20.1] - 2027-01-02
 
 ### Changed

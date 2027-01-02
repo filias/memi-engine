@@ -172,7 +172,8 @@ def _get(url: str, **kwargs):
 # shared by a server's workers and its editions, and still there after a
 # deploy restarts them, so a card is three slow lookups once rather than once
 # an hour in every worker. MEMI_DATA_CACHE names the file ("" turns it off).
-# Found answers only, for two weeks: a failed lookup is tried again.
+# Found answers only, for two weeks: a failed lookup is tried again, and a
+# refresh that fails keeps the old answer rather than losing it.
 DATA_CACHE = os.environ.get(
     "MEMI_DATA_CACHE", os.path.join(tempfile.gettempdir(), "memi-data.sqlite")
 )
@@ -196,8 +197,12 @@ def _db() -> sqlite3.Connection | None:
     return _db_local.conn
 
 
-def _store_get(key: str):
-    """The disk cache's fresh answer for ``key``, or ``_MISSING``."""
+def _store_get(key: str, stale: bool = False):
+    """The disk cache's fresh answer for ``key``, or ``_MISSING``.
+
+    ``stale=True`` takes it however old: what a card had is better than
+    nothing when the lookup that should have refreshed it failed.
+    """
     try:
         conn = _db()
         row = conn and conn.execute(
@@ -205,7 +210,7 @@ def _store_get(key: str):
         ).fetchone()
     except (sqlite3.Error, OSError):
         return _MISSING
-    if not row or time.time() - row[1] > DATA_TTL:
+    if not row or (not stale and time.time() - row[1] > DATA_TTL):
         return _MISSING
     return json.loads(row[0])
 
@@ -242,6 +247,11 @@ def _cached(key: str, fn):
     if isinstance(result, dict):
         _store_put(disk_key, result)
     else:
+        # A refresh that failed keeps what the card had, until the next one.
+        kept = _store_get(disk_key, stale=True)
+        if isinstance(kept, dict):
+            _cache[key] = (kept, now - _CACHE_TTL + _FAILED_TTL)
+            return dict(kept)
         # Nothing found, or the lookup failed: try again in a few minutes,
         # not an hour, so a blip (or a 429) doesn't hide a card for long.
         _cache[key] = (result, now - _CACHE_TTL + _FAILED_TTL)
@@ -507,6 +517,13 @@ def get_wikipedia_article(title: str, lang: str | None = None) -> dict | None:
                 value = claims[0]["mainsnak"]["datavalue"]["value"]
                 coords = (value["latitude"], value["longitude"])
     except Exception:
+        # Wikipedia slow or down just as the two weeks ran out: the panel
+        # keeps the summary it had rather than going blank.
+        kept = _store_get(disk_key, stale=True)
+        if isinstance(kept, dict):
+            coords = kept.get("coords")
+            return {"intro": kept.get("intro", ""),
+                    "coords": tuple(coords) if coords else None}
         return None
     article = {"intro": intro, "coords": coords}
     _store_put(disk_key, article)
@@ -632,7 +649,8 @@ def wikipedia_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
     """Title of the ``to_lang`` edition's article on the same subject, or ``None``.
 
     ``("Belém Tower", "en", "pt")`` -> ``"Torre de Belém"``. Found titles are
-    cached; failed lookups are not, so a network blip isn't remembered.
+    cached; failed lookups are not, so a network blip isn't remembered (and
+    one that fails keeps the title found before, however old).
     """
     if from_lang == to_lang:
         return title
@@ -661,7 +679,8 @@ def wikipedia_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
         resp.raise_for_status()
         page = next(iter(resp.json()["query"]["pages"].values()))
     except Exception:
-        return None
+        kept = _store_get(disk_key, stale=True)
+        return kept.get("title") if isinstance(kept, dict) else None
     links = page.get("langlinks") or []
     found = links[0].get("*") if links else None
     _store_put(disk_key, {"title": found})

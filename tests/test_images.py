@@ -448,6 +448,56 @@ def test_article_survives_a_restart_with_its_coords(monkeypatch):
     assert len(calls) == 2  # Wikipedia and Wikidata, once
 
 
+def _expire_disk_cache(monkeypatch):
+    """Let the two weeks pass for everything on disk."""
+    real = images.time.time
+    monkeypatch.setattr(images.time, "time", lambda: real() + images.DATA_TTL + 60)
+
+
+def test_expired_article_is_kept_when_its_refresh_fails(monkeypatch):
+    _article_responses(monkeypatch, "RMS Titanic sank in 1912.", (41.7, -49.9))
+    images.get_wikipedia_article("Sinking of the Titanic", "en")
+    _forget_memory()
+    _expire_disk_cache(monkeypatch)
+
+    def slow(*a, **k):
+        raise OSError("timed out")
+
+    monkeypatch.setattr(images.requests, "get", slow)
+    article = images.get_wikipedia_article("Sinking of the Titanic", "en")
+    assert article == {"intro": "RMS Titanic sank in 1912.", "coords": (41.7, -49.9)}
+
+
+def test_expired_article_is_refreshed_when_wikipedia_answers(monkeypatch):
+    _article_responses(monkeypatch, "Old summary.", None)
+    images.get_wikipedia_article("Sinking of the Titanic", "en")
+    _forget_memory()
+    _expire_disk_cache(monkeypatch)
+    _article_responses(monkeypatch, "New summary.", None)
+    article = images.get_wikipedia_article("Sinking of the Titanic", "en")
+    assert article["intro"] == "New summary."
+
+
+def test_expired_picture_is_kept_when_its_refresh_fails(mock_get, monkeypatch):
+    mock_get["response"] = FakeResponse(_PAGE)
+    images.get_wikipedia_image("Lion")
+    _forget_memory()
+    _expire_disk_cache(monkeypatch)
+    mock_get["response"] = FakeResponse({}, status_code=500)
+    assert images.get_wikipedia_image("Lion")["image"] == "http://img/lion.jpg"
+
+
+def test_expired_langlink_is_kept_when_its_refresh_fails(mock_get, monkeypatch):
+    mock_get["response"] = FakeResponse(
+        {"query": {"pages": {"1": {"langlinks": [{"*": "Leão"}]}}}}
+    )
+    assert images.wikipedia_langlink("Lion", "en", "pt") == "Leão"
+    _forget_memory()
+    _expire_disk_cache(monkeypatch)
+    mock_get["response"] = FakeResponse({}, status_code=500)
+    assert images.wikipedia_langlink("Lion", "en", "pt") == "Leão"
+
+
 def test_langlink_survives_a_restart_even_when_there_is_none(mock_get):
     mock_get["response"] = FakeResponse({"query": {"pages": {"1": {}}}})
     assert images.wikipedia_langlink("Lion", "en", "pt") is None
