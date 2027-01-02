@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.5] - 2027-01-02
+
+### Changed
+- The about page's opening is as wide as the two columns under it.
+
 ## [0.20.4] - 2027-01-02
 
 ### Changed
