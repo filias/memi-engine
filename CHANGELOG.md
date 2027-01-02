@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.3] - 2027-01-02
+
+### Changed
+- The about page uses the width of a wide screen: its text flows into columns
+  (a screen or so tall rather than a narrow strip to scroll), with the other
+  games and the way back across the whole width underneath.
+- The other memi games (`related_sites`) show as small cards: a picture from
+  each game's own `/api/deck`, its name underneath. A site without a deck
+  borrows a card from the others; when no deck answers, they stay buttons.
+
 ## [0.20.2] - 2027-01-02
 
 ### Fixed

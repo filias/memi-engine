@@ -27,9 +27,9 @@
 
         {% if config.related_sites %}
         <p>{{ config.label_related_sites }}:</p>
-        <ul class="related-sites">
+        <ul class="related-sites tiles">
             {% for site in config.related_sites %}
-            <li><a href="{{ site.url }}" target="_blank" rel="noopener">{{ site.name }}</a></li>
+            <li><a href="{{ site.url }}" target="_blank" rel="noopener" data-deck="{{ site.url.rstrip('/') }}/api/deck"><span class="site-pic"></span><span class="site-name">{{ site.name }}</span></a></li>
             {% endfor %}
         </ul>
         {% endif %}
@@ -43,6 +43,38 @@
         document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', d.dataset.theme === theme));
     }
     setTheme(localStorage.getItem('memi-theme') || '{{ config.default_theme }}');
+    </script>
+    <script>
+    // Each other game shown by one of its own cards, from its /api/deck. A
+    // site without a deck (memi.games itself) borrows a card from the others;
+    // if no deck answers at all, the links stay plain buttons.
+    (function () {
+        const list = document.querySelector('.related-sites.tiles');
+        if (!list) return;
+        const links = [...list.querySelectorAll('a[data-deck]')];
+        const pick = cards => cards[Math.floor(Math.random() * cards.length)];
+        const picture = card => card.thumb ? card.thumb.replace('{w}', '330') : card.img;
+        function show(a, card) {
+            const img = new Image();
+            img.alt = '';
+            img.loading = 'lazy';
+            if (card.pos) img.style.objectPosition = card.pos;
+            img.onload = () => a.classList.add('shown');
+            img.src = picture(card);
+            if (card.credit) a.title = card.credit;
+            a.querySelector('.site-pic').appendChild(img);
+        }
+        Promise.all(links.map(a =>
+            fetch(a.dataset.deck)
+                .then(r => r.ok ? r.json() : null)
+                .then(d => (d && d.cards || []).filter(picture))
+                .catch(() => [])
+        )).then(decks => {
+            const pool = decks.flat();
+            if (!pool.length) { list.classList.remove('tiles'); return; }
+            links.forEach((a, i) => show(a, pick(decks[i].length ? decks[i] : pool)));
+        });
+    })();
     </script>
 </body>
 </html>

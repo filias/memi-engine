@@ -646,6 +646,27 @@ h1 a,
     margin-bottom: 0.5rem;
 }
 
+/* On a wide screen the about text flows into columns, a screen or so tall
+   rather than one narrow strip to scroll; the other games and the way back
+   run across the whole width underneath. */
+@media (min-width: 900px) {
+    .content {
+        max-width: 64rem;
+        column-width: 22rem;
+        column-gap: 3.5rem;
+        column-rule: 1px solid var(--border);
+    }
+    .content > :first-child { margin-top: 0; }
+    .content h2 { break-after: avoid; }
+    .content p,
+    .content li { break-inside: avoid; }
+    .content p:has(+ ul) { break-after: avoid; }
+    .content .related-sites,
+    .content p:has(+ .related-sites),
+    .content p:has(.back-link) { column-span: all; }
+    .content p:has(+ .related-sites) { margin-top: 1.5rem; }
+}
+
 /* Links in the about copy. Without this they were the browser's default blue,
    which disappears on the dark theme. The related-sites pills and the back
    link keep their own styles. */
@@ -673,7 +694,7 @@ h1 a,
     color: var(--accent);
 }
 
-.related-sites {
+.content .related-sites {
     list-style: none;
     padding: 0;
     margin: 0.5rem 0 1.5rem;
@@ -696,6 +717,56 @@ h1 a,
 .related-sites a:hover {
     border-color: var(--accent);
     color: var(--accent);
+}
+
+/* The other games as small cards: a picture from each, its name underneath. */
+.related-sites.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.9rem;
+}
+
+.related-sites.tiles a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    height: 100%;
+    padding: 0.45rem 0.45rem 0.55rem;
+    border-radius: 0.9rem;
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+.related-sites.tiles .site-pic {
+    display: block;
+    aspect-ratio: 4 / 3;
+    border-radius: 0.55rem;
+    overflow: hidden;
+    background: var(--border);
+}
+
+.related-sites.tiles img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 35%;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.4s;
+}
+
+.related-sites.tiles a.shown img {
+    opacity: 1;
+}
+
+.related-sites.tiles a:hover img {
+    transform: scale(1.04);
+    transition: opacity 0.4s, transform 0.3s;
+}
+
+.related-sites:not(.tiles) .site-pic {
+    display: none;
 }
 
 .more-link {
