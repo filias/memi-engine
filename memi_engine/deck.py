@@ -141,6 +141,8 @@ def build(excluded: set | frozenset = frozenset(), rng=random) -> list[dict]:
 
     def pick(free: bool, per_category: int, size: int, hand: list) -> None:
         taken = {(c["category"], c["item"]) for c in hand}
+        # One picture once: the same portrait can be a card in two categories.
+        shown = {c["thumb"] for c in hand}
         count: dict[str, int] = {}
         for c in hand:
             count[c["category"]] = count.get(c["category"], 0) + 1
@@ -148,11 +150,14 @@ def build(excluded: set | frozenset = frozenset(), rng=random) -> list[dict]:
             info = known.get(name)
             if len(hand) >= size or not info or (key, item) in taken:
                 continue
+            if thumb_template(url) in shown:
+                continue
             if info["width"] < MIN_WIDTH or (info["licence"] in _FREE) != free:
                 continue
             if count.get(key, 0) >= per_category:
                 continue
             count[key] = count.get(key, 0) + 1
+            shown.add(thumb_template(url))
             credit = "" if free else ", ".join(
                 p for p in (info["artist"], info["short"]) if p
             )

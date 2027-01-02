@@ -76,6 +76,22 @@ def test_free_pictures_first_a_few_a_category(monkeypatch):
     assert all("{w}px-" in c["thumb"] for c in hand)
 
 
+class Heroes(CategoryProvider):
+    key = "heroes"
+    items = ["Ada"]
+
+    def get_image(self, item):
+        return {"name": item, "image": COMMONS.format(item)}
+
+
+def test_a_picture_in_two_categories_is_dealt_once(monkeypatch):
+    register(People())
+    register(Heroes())
+    monkeypatch.setattr(deck, "licences", fake_licences(free=PEOPLE))
+    hand = deck.build(rng=random.Random(3))
+    assert sum(c["item"] == "Ada" for c in hand) == 1
+
+
 def test_others_fill_in_with_their_credit(monkeypatch):
     register(Animals())
     register(People())

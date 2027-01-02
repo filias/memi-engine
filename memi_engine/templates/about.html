@@ -26,7 +26,7 @@
         {% endif %}
 
         {% if config.related_sites %}
-        <p>{{ config.label_related_sites }}:</p>
+        <p class="related-title">{{ config.label_related_sites }}</p>
         <ul class="related-sites tiles">
             {% for site in config.related_sites %}
             <li><a href="{{ site.url }}" target="_blank" rel="noopener" data-deck="{{ site.url.rstrip('/') }}/api/deck"><span class="site-pic"></span><span class="site-name">{{ site.name }}</span></a></li>

@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.4] - 2027-01-02
+
+### Changed
+- A deck outside a game card (the covers on memi.games) draws its map once,
+  above and behind the hand, down to the cards' middle: before, the cards
+  covered its middle and its top and bottom showed like two maps.
+- A deck never deals the same picture twice (a portrait that is a card in two
+  categories).
+- The about page's opening runs across both columns as a lead, a heading at
+  the top of a column lines up with the other's, lists stay in one column,
+  and the other games are headed like a section (no trailing colon).
+
 ## [0.20.3] - 2027-01-02
 
 ### Changed

@@ -657,14 +657,26 @@ h1 a,
         column-rule: 1px solid var(--border);
     }
     .content > :first-child { margin-top: 0; }
-    .content h2 { break-after: avoid; }
+    /* The opening, before any heading, runs across the columns as a lead. */
+    .content > p:not(h2 ~ *) {
+        column-span: all;
+        max-width: 46rem;
+        font-size: 1.12rem;
+        color: var(--heading);
+    }
+    .content > p:not(h2 ~ *):has(+ h2) { margin-bottom: 2.25rem; }
+    /* Headings keep their space above as the gap after what comes before,
+       so one that starts a column lines up with the other's top. */
+    .content h2 { break-after: avoid; margin-top: 0; }
+    .content > :is(p, ul):has(+ h2) { margin-bottom: 2rem; }
     .content p,
-    .content li { break-inside: avoid; }
+    .content li,
+    .content ul { break-inside: avoid; }
     .content p:has(+ ul) { break-after: avoid; }
     .content .related-sites,
     .content p:has(+ .related-sites),
     .content p:has(.back-link) { column-span: all; }
-    .content p:has(+ .related-sites) { margin-top: 1.5rem; }
+    .content p:has(+ .related-sites) { margin-top: 2.5rem; }
 }
 
 /* Links in the about copy. Without this they were the browser's default blue,
@@ -692,6 +704,13 @@ h1 a,
 
 .back-link:hover {
     color: var(--accent);
+}
+
+.content p:has(+ .related-sites) {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 2rem 0 0.75rem;
 }
 
 .content .related-sites {

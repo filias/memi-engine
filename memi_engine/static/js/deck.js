@@ -10,7 +10,9 @@
    data-src: the edition's /api/deck, on any site (it answers CORS).
    data-fill: the element whose height the hand may grow into (a game card);
    without it the hand keeps a wide, low fan. The map is drawn once, whole:
-   in a game card it sits above the middle, the hand dealt on its lower half. data-still: one hand, no
+   in a game card it sits above the middle, the hand dealt on its lower half;
+   elsewhere it fills the space above the hand, down to the cards' middle,
+   so it never peeks out below them. data-still: one hand, no
    shuffling. Until its cards come the stage stays hidden (display:none), so
    a page can show something else in its place (memi.games shows the map). */
 (function () {
@@ -167,12 +169,18 @@
             var cw = Math.max(Math.min(w / 3.96, room / 1.75, (room - mapH / 2) / 1.65), w * 0.17);
             var ch = cw * 1.3, top = cw * 0.38, edge = cw * 0.62;
             var step = (w - 2 * edge) / 4;
-            var lift = Math.max(top, mapH / 2);
+            // Elsewhere, room above the hand for the map to show.
+            var lift = Math.max(top, fill ? mapH / 2 : (stage.dataset.map ? ch * 0.55 : 0));
             var need = lift + ch * 1.27;
             var height = fill ? Math.max(need, room) : Math.max(need, w * 0.36);
             var drop = (height - need) / 2;
-            stage.classList.toggle('placed', !!fill);
-            stage.style.setProperty('--my', drop + 'px');
+            // Elsewhere (a cover on memi.games) the map fills the space down
+            // to the cards' middle: one shape behind the hand, not a top and
+            // a bottom sticking out on either side of it.
+            var mapTop = fill ? drop : 0;
+            if (!fill) mapH = lift + drop + ch * 0.6;
+            stage.classList.add('placed');
+            stage.style.setProperty('--my', mapTop + 'px');
             stage.style.setProperty('--mh', mapH + 'px');
             var seal = cw * 0.452;
             cardWidth = cw;
