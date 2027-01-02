@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.20.0] - 2027-01-02
+
+### Added
+- `/api/deck`: an edition's cover cards, a hand memi.games shows on the
+  edition's card. The engine picks them once a day, in the warm-up's thread,
+  from the edition's own cards (`memi_engine/deck.py`): photographs from
+  Wikimedia Commons at least 960 pixels wide, a few a category, public
+  domain and CC0 first, others with their credit when those are too few. Or
+  an edition names its own cards: `MemiConfig.deck`. It answers any site
+  (CORS).
+- `static/js/deck.js` draws a hand: five cards dealt on the edition's map,
+  shuffled every few seconds, a card opening its category with that card
+  first. World's home card shows it, and memi.games loads it from there.
+
 ## [0.19.0] - 2027-01-01
 
 ### Changed

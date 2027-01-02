@@ -101,6 +101,13 @@ class MemiConfig:
     # Wikipedia language edition for the default image / "know more" helpers.
     wikipedia_lang: str = "en"
 
+    # The edition's cover cards, at /api/deck (memi.games shows them; see
+    # memi_engine/deck.py). Empty: the engine picks them from the cards. Or
+    # name them, each {"category": key, "item": item, "img": "/static/..."},
+    # with "pos" (the picture's CSS object-position), "w": 1 (a hand always
+    # holds one of these) and "f": 1 (in most hands) if wanted.
+    deck: list[dict] = field(default_factory=list)
+
     # --- Search engines and link previews ---
     #
     # Every field here has a working default derived from the fields above, so

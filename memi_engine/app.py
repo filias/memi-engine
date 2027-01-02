@@ -31,7 +31,7 @@ from flask import (
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from memi_engine import images, indexnow, og, registry, seo
+from memi_engine import deck, images, indexnow, og, registry, seo
 from memi_engine.config import MemiConfig
 from memi_engine.menu import build_menu
 
@@ -934,6 +934,36 @@ def create_app(config: MemiConfig, instance_static: str | None = None) -> Flask:
             )
         return jsonify({"ok": True})
 
+    @app.route("/api/deck")
+    def api_deck():
+        """The edition's cover cards (see deck.py), for memi.games too."""
+        site = _site_url()
+        slugs = seo.canonical_slugs(registry.get_all())
+        cards = []
+        for card in config.deck or deck.load(_edition_id()):
+            key, item = card.get("category"), card.get("item")
+            code = seo.card_code(key, item) if registry.get(key) else ""
+            if not code or _card_item(key, code) is None:
+                continue  # a card since taken out of the game
+            img = card.get("img", "")
+            out = {
+                "c": key,
+                "seal": _card_question(key, base_lang),
+                "u": f"{site}/{slugs.get(key, key)}/c/{code}",
+            }
+            if img:
+                out["img"] = site + img if img.startswith("/") else img
+            if card.get("thumb"):
+                out["thumb"] = card["thumb"]
+            for field_name in ("pos", "w", "f", "credit"):
+                if card.get(field_name):
+                    out[field_name] = card[field_name]
+            cards.append(out)
+        resp = jsonify({"cards": cards})
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Cache-Control"] = "public, max-age=600"
+        return resp
+
     @app.route("/healthz")
     def healthz():
         return jsonify({"status": "ok", "categories": len(registry.get_all())})
@@ -1009,10 +1039,15 @@ WARM_UP_EVERY = 86400
 WARM_UP_PAUSE = 1.5
 
 
+def _edition_id() -> str:
+    """This edition on its server: its folder, the same in every worker."""
+    return hashlib.sha256(os.getcwd().encode()).hexdigest()[:12]
+
+
 def _start_warm_up(config, configs, base_lang) -> None:
     # One worker of an edition warms, the others skip: a lock per edition
     # (its folder), held for as long as that worker lives.
-    folder = hashlib.sha256(os.getcwd().encode()).hexdigest()[:12]
+    folder = _edition_id()
     lock_path = os.path.join(tempfile.gettempdir(), f"memi-warm-{folder}.lock")
     try:
         lock = open(lock_path, "w")
@@ -1027,6 +1062,16 @@ def _start_warm_up(config, configs, base_lang) -> None:
     def run():
         time.sleep(WARM_UP_DELAY)
         while True:
+            # The cover's cards first, not waiting for the other editions:
+            # a few lookups, most of them cached.
+            if not config.deck:
+                images.pace_requests(WARM_UP_PAUSE)
+                try:
+                    deck.refresh(folder, frozenset(_excluded_items))
+                except Exception:
+                    logging.getLogger(__name__).warning(
+                        "deck: building the cover's cards failed", exc_info=True
+                    )
             try:
                 with open(server_lock_path, "w") as server_lock:
                     fcntl.flock(server_lock, fcntl.LOCK_EX)  # wait our turn
